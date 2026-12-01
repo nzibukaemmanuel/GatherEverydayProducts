@@ -104,3 +104,17 @@
 .dots span.off {
   background: var(--line);
 }
+
+.card .stage {
+  overflow: hidden;
+}
+.card .stage .photo {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.card .badge {
+  z-index: 1;
+}
