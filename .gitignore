@@ -4,6 +4,7 @@
 /server/dist
 /server/data/*.sqlite
 /server/.env
+/server/uploads
 
 # Angular build output / cache
 /dist
