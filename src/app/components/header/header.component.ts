@@ -75,7 +75,7 @@ export class HeaderComponent {
   onSearchSubmit(): void {
     const q = this.searchQuery.trim();
     if (!q) return;
-    this.router.navigate(['/search'], { queryParams: { q } });
+    void this.router.navigate(['/search'], { queryParams: { q } });
     this.mobileNavOpen = false;
   }
 

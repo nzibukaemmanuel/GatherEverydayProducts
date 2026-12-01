@@ -1,4 +1,4 @@
-import crypto from 'crypto';
+import crypto from 'node:crypto';
 import { Router } from 'express';
 import { db } from '../db';
 import { ApiError } from '../lib/errors';
@@ -9,6 +9,8 @@ export const paymentsRouter = Router();
 
 const PAYPACK_BASE_URL = 'https://payments.paypack.rw/api';
 
+type PaymentStatus = 'pending' | 'successful' | 'failed';
+
 interface PaymentAttempt {
   id: number;
   order_id: number;
@@ -16,7 +18,7 @@ interface PaymentAttempt {
   checkout_url: string | null;
   currency: 'USD' | 'RWF';
   amount: number;
-  status: 'pending' | 'successful' | 'failed';
+  status: PaymentStatus;
   provider_transaction_id: string | null;
 }
 
@@ -127,7 +129,7 @@ async function verifyProviderTransaction(reference: string): Promise<PaypackTran
 function applyVerifiedTransaction(
   attempt: PaymentAttempt,
   transaction: PaypackTransaction,
-): 'pending' | 'successful' | 'failed' {
+): PaymentStatus {
   if (transaction.ref !== attempt.reference) {
     throw new ApiError(400, 'The payment reference does not match this order.');
   }
@@ -263,7 +265,7 @@ paymentsRouter.post('/paypack/verify', optionalAuth, async (req, res) => {
   if (!order) throw new ApiError(404, 'Order not found.');
   assertOrderAccess(req, order);
 
-  let paymentStatus: 'pending' | 'successful' | 'failed' = attempt.status;
+  let paymentStatus: PaymentStatus = attempt.status;
   if (attempt.status === 'pending') {
     const transaction = await verifyProviderTransaction(attempt.reference);
     paymentStatus = applyVerifiedTransaction(attempt, transaction);
