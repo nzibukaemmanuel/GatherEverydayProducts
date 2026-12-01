@@ -40,9 +40,12 @@ export class CheckoutPageComponent implements OnInit {
     city: ['', Validators.required],
     postal: ['', Validators.required],
     country: ['', Validators.required],
+    phone: ['', [Validators.required, Validators.pattern(/^(\+?250|0)?7[2389]\d{7}$/)]],
   });
 
   ngOnInit(): void {
+    // Paypack mobile money only supports RWF.
+    this.currencyService.setCurrency('RWF');
     this.currentUser$.pipe(takeUntilDestroyed(this.destroyRef)).subscribe((user) => {
       if (user) {
         this.shippingForm.get('email')?.clearValidators();
@@ -70,14 +73,6 @@ export class CheckoutPageComponent implements OnInit {
 
   formatAmount(amount: number): string {
     return this.currencyService.format(amount);
-  }
-
-  onCurrencyChange(event: Event): void {
-    if (event.target instanceof HTMLSelectElement) {
-      this.currencyService.setCurrency(event.target.value);
-      this.checkoutState = 'idle';
-      this.errorMessage = null;
-    }
   }
 
   submit(): void {
@@ -113,8 +108,12 @@ export class CheckoutPageComponent implements OnInit {
       })
       .subscribe({
         next: (order) => {
-          this.ordersService.startPayment(order.id).subscribe({
-            next: ({ checkoutUrl }) => window.location.assign(checkoutUrl),
+          this.ordersService.startPayment(order.id, shipping.phone!).subscribe({
+            next: ({ reference }) => {
+              this.router.navigate(['/order-confirmation', order.id], {
+                queryParams: { tx_ref: reference },
+              });
+            },
             error: () => {
               this.submitting = false;
               this.checkoutState = 'failed';

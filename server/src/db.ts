@@ -81,7 +81,7 @@ db.exec(`
   CREATE TABLE IF NOT EXISTS payment_attempts (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     order_id INTEGER NOT NULL REFERENCES orders(id) ON DELETE CASCADE,
-    provider TEXT NOT NULL CHECK (provider = 'flutterwave'),
+    provider TEXT NOT NULL CHECK (provider IN ('flutterwave','paypack')),
     reference TEXT NOT NULL UNIQUE,
     checkout_url TEXT,
     currency TEXT NOT NULL CHECK (currency IN ('USD','RWF')),
@@ -95,6 +95,37 @@ db.exec(`
   CREATE UNIQUE INDEX IF NOT EXISTS idx_payment_attempts_one_pending_per_order
     ON payment_attempts(order_id) WHERE status = 'pending';
 `);
+
+// Existing databases were created with CHECK (provider = 'flutterwave'); SQLite cannot alter a
+// CHECK constraint, so rebuild the table when it still has the old definition.
+const paymentAttemptsSql = (
+  db.prepare("SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'payment_attempts'").get() as
+    | { sql: string }
+    | undefined
+)?.sql;
+if (paymentAttemptsSql && !paymentAttemptsSql.includes('paypack')) {
+  db.exec(`
+    DROP INDEX IF EXISTS idx_payment_attempts_one_pending_per_order;
+    ALTER TABLE payment_attempts RENAME TO payment_attempts_old;
+    CREATE TABLE payment_attempts (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      order_id INTEGER NOT NULL REFERENCES orders(id) ON DELETE CASCADE,
+      provider TEXT NOT NULL CHECK (provider IN ('flutterwave','paypack')),
+      reference TEXT NOT NULL UNIQUE,
+      checkout_url TEXT,
+      currency TEXT NOT NULL CHECK (currency IN ('USD','RWF')),
+      amount REAL NOT NULL,
+      status TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending','successful','failed')),
+      provider_transaction_id TEXT UNIQUE,
+      created_at TEXT NOT NULL DEFAULT (datetime('now')),
+      updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+    INSERT INTO payment_attempts SELECT * FROM payment_attempts_old;
+    DROP TABLE payment_attempts_old;
+    CREATE UNIQUE INDEX IF NOT EXISTS idx_payment_attempts_one_pending_per_order
+      ON payment_attempts(order_id) WHERE status = 'pending';
+  `);
+}
 
 const productColumns = db.prepare('PRAGMA table_info(products)').all() as { name: string }[];
 if (!productColumns.some((column) => column.name === 'price_rwf')) {

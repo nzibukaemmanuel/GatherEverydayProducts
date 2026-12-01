@@ -7,6 +7,8 @@ import { optionalAuth } from '../lib/auth';
 
 export const paymentsRouter = Router();
 
+const PAYPACK_BASE_URL = 'https://payments.paypack.rw/api';
+
 interface PaymentAttempt {
   id: number;
   order_id: number;
@@ -18,11 +20,9 @@ interface PaymentAttempt {
   provider_transaction_id: string | null;
 }
 
-interface FlutterwaveTransaction {
-  id: number | string;
-  tx_ref: string;
+interface PaypackTransaction {
+  ref: string;
   status: string;
-  currency: string;
   amount: number | string;
 }
 
@@ -30,65 +30,75 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null;
 }
 
-function requireSecretKey(): string {
-  const key = process.env.FLW_SECRET_KEY;
-  if (!key) throw new ApiError(503, 'Flutterwave payments are not configured on the server.');
-  return key;
-}
-
-function safeEqual(left: string, right: string): boolean {
-  const leftBuffer = Buffer.from(left);
-  const rightBuffer = Buffer.from(right);
-  return (
-    leftBuffer.length === rightBuffer.length && crypto.timingSafeEqual(leftBuffer, rightBuffer)
-  );
-}
-
-function appUrl(): string {
-  const configuredUrl =
-    process.env.APP_URL || (process.env.NODE_ENV === 'production' ? '' : 'http://localhost:4200');
-  if (!configuredUrl) throw new ApiError(500, 'APP_URL must be configured for payment redirects.');
-
-  let url: URL;
-  try {
-    url = new URL(configuredUrl);
-  } catch {
-    throw new ApiError(500, 'APP_URL is not a valid URL.');
+function requireCredentials(): { clientId: string; clientSecret: string } {
+  const clientId = process.env.PAYPACK_CLIENT_ID;
+  const clientSecret = process.env.PAYPACK_CLIENT_SECRET;
+  if (!clientId || !clientSecret) {
+    throw new ApiError(503, 'Paypack payments are not configured on the server.');
   }
-  if (process.env.NODE_ENV === 'production' && url.protocol !== 'https:') {
-    throw new ApiError(500, 'APP_URL must use HTTPS in production.');
-  }
-  return url.origin;
+  return { clientId, clientSecret };
 }
 
-async function callFlutterwave(
+/** Accepts 07XXXXXXXX, 2507XXXXXXXX or +2507XXXXXXXX and returns the 07XXXXXXXX form. */
+function normalizeRwandaPhone(value: unknown): string {
+  const digits = typeof value === 'string' ? value.replace(/[\s-]/g, '') : '';
+  const local = digits.replace(/^(\+?250)/, '0');
+  if (!/^07[2389]\d{7}$/.test(local)) {
+    throw new ApiError(400, 'Enter a valid MTN or Airtel mobile money number, e.g. 0788123456.');
+  }
+  return local;
+}
+
+let cachedToken: { value: string; expiresAt: number } | null = null;
+
+async function getAccessToken(): Promise<string> {
+  if (cachedToken && cachedToken.expiresAt > Date.now()) return cachedToken.value;
+
+  const { clientId, clientSecret } = requireCredentials();
+  const response = await fetch(`${PAYPACK_BASE_URL}/auth/agents/authorize`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+    body: JSON.stringify({ client_id: clientId, client_secret: clientSecret }),
+  }).catch((error: unknown) => {
+    console.error('Paypack authorization failed to reach the provider.', error);
+    throw new ApiError(502, 'Paypack is temporarily unavailable. Please try again.');
+  });
+
+  const payload: unknown = await response.json().catch(() => null);
+  if (!response.ok || !isRecord(payload) || typeof payload.access !== 'string') {
+    console.error(`Paypack rejected authorization (${response.status}).`);
+    throw new ApiError(502, 'Paypack could not authorize the payment request.');
+  }
+
+  // Access tokens are short-lived; refresh well before they could expire.
+  cachedToken = { value: payload.access, expiresAt: Date.now() + 4 * 60 * 1000 };
+  return payload.access;
+}
+
+async function callPaypack(
   path: string,
   method: 'GET' | 'POST',
   body?: unknown,
-): Promise<unknown> {
-  const response = await fetch(`https://api.flutterwave.com/v3${path}`, {
+): Promise<Record<string, unknown>> {
+  const token = await getAccessToken();
+  const response = await fetch(`${PAYPACK_BASE_URL}${path}`, {
     method,
     headers: {
-      Authorization: `Bearer ${requireSecretKey()}`,
+      Authorization: `Bearer ${token}`,
       'Content-Type': 'application/json',
+      Accept: 'application/json',
     },
     ...(body === undefined ? {} : { body: JSON.stringify(body) }),
   }).catch((error: unknown) => {
-    console.error('Flutterwave request failed to reach the provider.', error);
-    throw new ApiError(502, 'Flutterwave is temporarily unavailable. Please try again.');
+    console.error('Paypack request failed to reach the provider.', error);
+    throw new ApiError(502, 'Paypack is temporarily unavailable. Please try again.');
   });
 
-  let payload: unknown;
-  try {
-    payload = await response.json();
-  } catch {
-    console.error(`Flutterwave returned an unreadable response (${response.status}).`);
-    throw new ApiError(502, 'Flutterwave returned an invalid response.');
-  }
-
-  if (!response.ok || !isRecord(payload) || payload.status !== 'success') {
-    console.error(`Flutterwave rejected an API request (${response.status}).`);
-    throw new ApiError(502, 'Flutterwave could not process the payment request.');
+  const payload: unknown = await response.json().catch(() => null);
+  if (response.status === 401) cachedToken = null;
+  if (!response.ok || !isRecord(payload)) {
+    console.error(`Paypack rejected an API request (${response.status}).`);
+    throw new ApiError(502, 'Paypack could not process the payment request.');
   }
   return payload;
 }
@@ -97,68 +107,43 @@ function getAttempt(reference: string): PaymentAttempt | undefined {
   return db
     .prepare(
       `SELECT id, order_id, reference, checkout_url, currency, amount, status, provider_transaction_id
-       FROM payment_attempts WHERE reference = ? AND provider = 'flutterwave'`,
+       FROM payment_attempts WHERE reference = ? AND provider = 'paypack'`,
     )
     .get(reference) as PaymentAttempt | undefined;
 }
 
-async function verifyProviderTransaction(transactionId: string): Promise<FlutterwaveTransaction> {
-  const payload = await callFlutterwave(
-    `/transactions/${encodeURIComponent(transactionId)}/verify`,
-    'GET',
-  );
-  if (!isRecord(payload) || !isRecord(payload.data)) {
-    throw new ApiError(502, 'Flutterwave returned invalid transaction details.');
-  }
-  const data = payload.data;
+async function verifyProviderTransaction(reference: string): Promise<PaypackTransaction> {
+  const data = await callPaypack(`/transactions/find/${encodeURIComponent(reference)}`, 'GET');
   if (
-    (typeof data.id !== 'number' && typeof data.id !== 'string') ||
-    typeof data.tx_ref !== 'string' ||
+    typeof data.ref !== 'string' ||
     typeof data.status !== 'string' ||
-    typeof data.currency !== 'string' ||
     (typeof data.amount !== 'number' && typeof data.amount !== 'string')
   ) {
-    throw new ApiError(502, 'Flutterwave returned incomplete transaction details.');
+    throw new ApiError(502, 'Paypack returned incomplete transaction details.');
   }
-  return {
-    id: data.id,
-    tx_ref: data.tx_ref,
-    status: data.status,
-    currency: data.currency,
-    amount: data.amount,
-  };
+  return { ref: data.ref, status: data.status, amount: data.amount };
 }
 
 function applyVerifiedTransaction(
   attempt: PaymentAttempt,
-  transaction: FlutterwaveTransaction,
+  transaction: PaypackTransaction,
 ): 'pending' | 'successful' | 'failed' {
-  const providerTransactionId = String(transaction.id);
-  if (transaction.tx_ref !== attempt.reference) {
+  if (transaction.ref !== attempt.reference) {
     throw new ApiError(400, 'The payment reference does not match this order.');
   }
 
   return db.transaction(() => {
     const currentAttempt = getAttempt(attempt.reference);
     if (!currentAttempt) throw new ApiError(404, 'Payment attempt not found.');
-
-    if (currentAttempt.status !== 'pending') {
-      if (
-        currentAttempt.status === 'successful' &&
-        currentAttempt.provider_transaction_id === providerTransactionId
-      ) {
-        return 'successful';
-      }
-      return currentAttempt.status;
-    }
+    if (currentAttempt.status !== 'pending') return currentAttempt.status;
 
     const order = findOrderAccessRecord(currentAttempt.order_id);
     if (!order) throw new ApiError(404, 'Order not found.');
     if (order.currency !== currentAttempt.currency || order.total !== currentAttempt.amount) {
       throw new ApiError(409, 'The order amount or currency no longer matches the payment.');
     }
-    if (transaction.currency !== order.currency || Number(transaction.amount) !== order.total) {
-      throw new ApiError(400, 'The verified payment amount or currency does not match this order.');
+    if (Number(transaction.amount) !== order.total) {
+      throw new ApiError(400, 'The verified payment amount does not match this order.');
     }
 
     if (transaction.status === 'successful') {
@@ -170,10 +155,9 @@ function applyVerifiedTransaction(
            SET status = 'successful', provider_transaction_id = ?, updated_at = datetime('now')
            WHERE id = ? AND status = 'pending'`,
         )
-        .run(providerTransactionId, currentAttempt.id);
+        .run(transaction.ref, currentAttempt.id);
       if (attemptUpdate.changes !== 1) {
-        const latestAttempt = getAttempt(attempt.reference);
-        return latestAttempt?.status ?? 'pending';
+        return getAttempt(attempt.reference)?.status ?? 'pending';
       }
 
       const orderUpdate = db
@@ -193,7 +177,7 @@ function applyVerifiedTransaction(
         `UPDATE payment_attempts
          SET status = 'failed', provider_transaction_id = ?, updated_at = datetime('now')
          WHERE id = ? AND status = 'pending'`,
-      ).run(providerTransactionId, currentAttempt.id);
+      ).run(transaction.ref, currentAttempt.id);
       return 'failed';
     }
 
@@ -213,60 +197,52 @@ paymentsRouter.post('/orders/:id/checkout', optionalAuth, async (req, res) => {
   if (order.status !== 'pending') {
     throw new ApiError(409, 'Only pending orders can be paid.');
   }
+  if (order.currency !== 'RWF') {
+    throw new ApiError(400, 'Mobile money payments with Paypack are only available in RWF.');
+  }
 
+  const phone = normalizeRwandaPhone((req.body as { phone?: unknown } | undefined)?.phone);
+
+  // A prompt is already waiting on the customer's phone: reuse it instead of charging twice.
   const existingAttempt = db
     .prepare(
       `SELECT id, order_id, reference, checkout_url, currency, amount, status, provider_transaction_id
        FROM payment_attempts
-       WHERE order_id = ? AND provider = 'flutterwave' AND status = 'pending'
+       WHERE order_id = ? AND provider = 'paypack' AND status = 'pending'
        ORDER BY id DESC LIMIT 1`,
     )
     .get(orderId) as PaymentAttempt | undefined;
-  if (existingAttempt?.checkout_url) {
-    res.json({ checkoutUrl: existingAttempt.checkout_url });
+  if (existingAttempt) {
+    if (existingAttempt.reference.startsWith('init-')) {
+      throw new ApiError(409, 'Payment is already being initialized. Please retry shortly.');
+    }
+    res.json({ reference: existingAttempt.reference });
     return;
   }
-  if (existingAttempt) {
-    throw new ApiError(409, 'Payment checkout is already being initialized. Please retry shortly.');
-  }
 
-  requireSecretKey();
-  const reference = `gather-${orderId}-${crypto.randomUUID()}`;
+  requireCredentials();
+  // Paypack assigns the real reference; use a placeholder until the request succeeds.
+  const placeholder = `init-${orderId}-${crypto.randomUUID()}`;
   const attempt = db
     .prepare(
       `INSERT INTO payment_attempts (order_id, provider, reference, currency, amount)
-       VALUES (?, 'flutterwave', ?, ?, ?)`,
+       VALUES (?, 'paypack', ?, ?, ?)`,
     )
-    .run(orderId, reference, order.currency, order.total);
+    .run(orderId, placeholder, order.currency, order.total);
 
   try {
-    const payload = await callFlutterwave('/payments', 'POST', {
-      tx_ref: reference,
-      amount: String(order.total),
-      currency: order.currency,
-      redirect_url: `${appUrl()}/order-confirmation/${order.id}`,
-      customer: {
-        email: order.customer_email,
-        name: order.shipping_name,
-      },
-      customizations: {
-        title: 'Gather Goods',
-        description: `Order #${order.id}`,
-      },
-      configurations: {
-        session_duration: 30,
-        max_retry_attempt: 3,
-      },
+    const data = await callPaypack('/transactions/cashin', 'POST', {
+      amount: order.total,
+      number: phone,
     });
-
-    if (!isRecord(payload) || !isRecord(payload.data) || typeof payload.data.link !== 'string') {
-      throw new ApiError(502, 'Flutterwave did not return a checkout link.');
+    if (typeof data.ref !== 'string' || !data.ref) {
+      throw new ApiError(502, 'Paypack did not return a payment reference.');
     }
 
     db.prepare(
-      'UPDATE payment_attempts SET checkout_url = ?, updated_at = datetime(?) WHERE id = ?',
-    ).run(payload.data.link, new Date().toISOString(), Number(attempt.lastInsertRowid));
-    res.status(201).json({ checkoutUrl: payload.data.link });
+      `UPDATE payment_attempts SET reference = ?, updated_at = datetime('now') WHERE id = ?`,
+    ).run(data.ref, Number(attempt.lastInsertRowid));
+    res.status(201).json({ reference: data.ref });
   } catch (error) {
     db.prepare(
       `UPDATE payment_attempts SET status = 'failed', updated_at = datetime('now') WHERE id = ?`,
@@ -275,21 +251,10 @@ paymentsRouter.post('/orders/:id/checkout', optionalAuth, async (req, res) => {
   }
 });
 
-paymentsRouter.post('/flutterwave/verify', optionalAuth, async (req, res) => {
-  const { reference, transactionId } = req.body as {
-    reference?: unknown;
-    transactionId?: unknown;
-  };
+paymentsRouter.post('/paypack/verify', optionalAuth, async (req, res) => {
+  const { reference } = req.body as { reference?: unknown };
   if (typeof reference !== 'string' || !reference.trim()) {
     throw new ApiError(400, 'A payment reference is required.');
-  }
-  if (
-    transactionId !== null &&
-    transactionId !== undefined &&
-    ((typeof transactionId !== 'string' && typeof transactionId !== 'number') ||
-      String(transactionId).trim() === '')
-  ) {
-    throw new ApiError(400, 'Invalid transaction id.');
   }
 
   const attempt = getAttempt(reference);
@@ -299,20 +264,9 @@ paymentsRouter.post('/flutterwave/verify', optionalAuth, async (req, res) => {
   assertOrderAccess(req, order);
 
   let paymentStatus: 'pending' | 'successful' | 'failed' = attempt.status;
-  if (attempt.status === 'pending' && transactionId !== null && transactionId !== undefined) {
-    const transaction = await verifyProviderTransaction(String(transactionId));
-    if (transaction.tx_ref !== attempt.reference) {
-      throw new ApiError(400, 'The payment reference does not match this order.');
-    }
-    if (
-      transaction.currency !== attempt.currency ||
-      Number(transaction.amount) !== attempt.amount
-    ) {
-      throw new ApiError(400, 'The verified payment amount or currency does not match this order.');
-    }
-    if (transaction.status === 'successful' || transaction.status === 'failed') {
-      paymentStatus = transaction.status;
-    }
+  if (attempt.status === 'pending') {
+    const transaction = await verifyProviderTransaction(attempt.reference);
+    paymentStatus = applyVerifiedTransaction(attempt, transaction);
   }
 
   const updatedOrder = findOrderAccessRecord(attempt.order_id);
@@ -324,39 +278,18 @@ paymentsRouter.post('/flutterwave/verify', optionalAuth, async (req, res) => {
   });
 });
 
-paymentsRouter.post('/flutterwave/webhook', async (req, res) => {
-  const secretHash = process.env.FLW_SECRET_HASH;
-  if (!secretHash) {
-    console.error('Flutterwave webhook rejected because FLW_SECRET_HASH is not configured.');
-    res.sendStatus(503);
-    return;
-  }
-
-  const signature = req.get('verif-hash') || '';
-  if (!safeEqual(signature, secretHash)) {
-    res.sendStatus(401);
-    return;
-  }
-
+// The webhook body is never trusted: it only tells us which reference to re-check with Paypack.
+paymentsRouter.post('/paypack/webhook', async (req, res) => {
   const body: unknown = req.body;
   const data = isRecord(body) && isRecord(body.data) ? body.data : null;
-  if (
-    !isRecord(body) ||
-    body.event !== 'charge.completed' ||
-    !data ||
-    (typeof data.id !== 'string' && typeof data.id !== 'number') ||
-    typeof data.tx_ref !== 'string'
-  ) {
+  if (!data || typeof data.ref !== 'string') {
     res.sendStatus(200);
     return;
   }
 
-  const attempt = getAttempt(data.tx_ref);
+  const attempt = getAttempt(data.ref);
   if (attempt?.status === 'pending') {
-    const transaction = await verifyProviderTransaction(String(data.id));
-    if (String(transaction.id) !== String(data.id)) {
-      throw new ApiError(400, 'The verified transaction id does not match the webhook event.');
-    }
+    const transaction = await verifyProviderTransaction(attempt.reference);
     applyVerifiedTransaction(attempt, transaction);
   }
   res.sendStatus(200);

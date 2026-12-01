@@ -34,7 +34,8 @@
       } @else if (paymentStatus === 'successful') {
         Payment received and awaiting secure confirmation. Please do not retry yet.
       } @else {
-        Payment pending confirmation from the provider.
+        Waiting for you to approve the payment on your phone. Enter your mobile money PIN when
+        prompted.
       }
     </p>
     @if (paymentError) {
@@ -77,13 +78,15 @@
     </div>
 
     @if (order.status === 'pending' && paymentStatus !== 'successful') {
+      <label for="retry-phone">Mobile money number (MTN or Airtel)</label>
+      <input id="retry-phone" type="tel" [(ngModel)]="retryPhone" placeholder="0788123456" />
       <button
         class="btn btn-primary"
         type="button"
         [disabled]="retryingPayment"
         (click)="retryPayment()"
       >
-        {{ retryingPayment ? 'Opening checkout…' : 'Retry payment' }}
+        {{ retryingPayment ? 'Sending prompt…' : 'Retry payment' }}
       </button>
     }
     <a class="btn btn-ghost" routerLink="/products">Continue shopping</a>

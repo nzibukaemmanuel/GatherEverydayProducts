@@ -80,22 +80,18 @@ export class OrdersService {
     });
   }
 
-  startPayment(id: number | string): Observable<{ checkoutUrl: string }> {
-    return this.http.post<{ checkoutUrl: string }>(
+  startPayment(id: number | string, phone: string): Observable<{ reference: string }> {
+    return this.http.post<{ reference: string }>(
       `${environment.apiUrl}/payments/orders/${id}/checkout`,
-      {},
+      { phone },
       { headers: this.guestTokenHeaders(id) },
     );
   }
 
-  verifyPayment(
-    id: number | string,
-    reference: string,
-    transactionId: string | null,
-  ): Observable<PaymentVerification> {
+  verifyPayment(id: number | string, reference: string): Observable<PaymentVerification> {
     return this.http.post<PaymentVerification>(
-      `${environment.apiUrl}/payments/flutterwave/verify`,
-      { reference, transactionId },
+      `${environment.apiUrl}/payments/paypack/verify`,
+      { reference },
       { headers: this.guestTokenHeaders(id) },
     );
   }
