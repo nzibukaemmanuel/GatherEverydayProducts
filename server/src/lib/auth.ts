@@ -13,6 +13,16 @@ export interface AuthUser {
   id: number;
   name: string;
   email: string;
+  isAdmin?: boolean;
+}
+
+/** Admins are the emails listed (comma-separated) in the ADMIN_EMAILS environment variable. */
+export function isAdminEmail(email: string): boolean {
+  const admins = (process.env.ADMIN_EMAILS ?? '')
+    .split(',')
+    .map((entry) => entry.trim().toLowerCase())
+    .filter(Boolean);
+  return admins.includes(email.toLowerCase());
 }
 
 export function hashPassword(password: string): string {
@@ -58,4 +68,18 @@ export function requireAuth(req: Request, _res: Response, next: NextFunction): v
   }
   req.user = user;
   next();
+}
+
+export function requireAdmin(req: Request, res: Response, next: NextFunction): void {
+  requireAuth(req, res, (error?: unknown) => {
+    if (error) {
+      next(error);
+      return;
+    }
+    if (!req.user || !isAdminEmail(req.user.email)) {
+      next(new ApiError(403, 'Only administrators can do that.'));
+      return;
+    }
+    next();
+  });
 }

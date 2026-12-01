@@ -3,7 +3,7 @@ import { Router } from 'express';
 import { db } from '../db';
 import { ApiError } from '../lib/errors';
 import { requireEmail, requireString } from '../lib/validate';
-import { hashPassword, requireAuth, signToken, verifyPassword } from '../lib/auth';
+import { hashPassword, isAdminEmail, requireAuth, signToken, verifyPassword } from '../lib/auth';
 import { sendPasswordResetEmail } from '../lib/mailer';
 
 export const authRouter = Router();
@@ -41,7 +41,7 @@ authRouter.post('/signup', (req, res) => {
     .prepare('INSERT INTO users (name, email, password_hash) VALUES (?, ?, ?)')
     .run(name, email, hashPassword(password));
 
-  const user = { id: Number(lastInsertRowid), name, email };
+  const user = { id: Number(lastInsertRowid), name, email, isAdmin: isAdminEmail(email) };
   res.status(201).json({ token: signToken(user), user });
 });
 
@@ -57,12 +57,12 @@ authRouter.post('/login', (req, res) => {
     throw new ApiError(401, 'Incorrect email or password.');
   }
 
-  const user = { id: row.id, name: row.name, email: row.email };
+  const user = { id: row.id, name: row.name, email: row.email, isAdmin: isAdminEmail(row.email) };
   res.json({ token: signToken(user), user });
 });
 
 authRouter.get('/me', requireAuth, (req, res) => {
-  res.json({ user: req.user });
+  res.json({ user: { ...req.user, isAdmin: isAdminEmail(req.user!.email) } });
 });
 
 authRouter.post('/forgot-password', async (req, res, next) => {
