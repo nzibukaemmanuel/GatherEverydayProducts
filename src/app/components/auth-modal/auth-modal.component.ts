@@ -161,7 +161,11 @@ export class AuthModalComponent implements OnInit, OnDestroy {
       },
       error: (err) => {
         this.signupSubmitting = false;
-        this.signupError = err.error?.message || 'Something went wrong creating your account.';
+        if (err.status === 0) {
+          this.signupError = 'Cannot connect to the server. Please start the app with npm start.';
+        } else {
+          this.signupError = err.error?.message || 'Something went wrong creating your account.';
+        }
       },
     });
   }
