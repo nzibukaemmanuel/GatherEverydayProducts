@@ -29,6 +29,7 @@ export class CheckoutPageComponent implements OnInit {
   readonly currencyService = inject(CurrencyService);
   readonly currentUser$: Observable<AuthUser | null> = this.authService.currentUser$;
   items: CartItem[] = this.cartService.items;
+  checkoutState: 'idle' | 'pending' | 'failed' = 'idle';
   submitting = false;
   errorMessage: string | null = null;
 
@@ -74,6 +75,8 @@ export class CheckoutPageComponent implements OnInit {
   onCurrencyChange(event: Event): void {
     if (event.target instanceof HTMLSelectElement) {
       this.currencyService.setCurrency(event.target.value);
+      this.checkoutState = 'idle';
+      this.errorMessage = null;
     }
   }
 
@@ -83,11 +86,13 @@ export class CheckoutPageComponent implements OnInit {
       return;
     }
     if (this.currencyService.currency === 'RWF' && this.items.some((item) => item.priceRwf <= 0)) {
+      this.checkoutState = 'failed';
       this.errorMessage = 'One or more items do not have an RWF price yet.';
       return;
     }
 
     this.submitting = true;
+    this.checkoutState = 'pending';
     this.errorMessage = null;
 
     const shipping = this.shippingForm.value;
@@ -112,6 +117,7 @@ export class CheckoutPageComponent implements OnInit {
             next: ({ checkoutUrl }) => window.location.assign(checkoutUrl),
             error: () => {
               this.submitting = false;
+              this.checkoutState = 'failed';
               this.router.navigate(['/order-confirmation', order.id], {
                 queryParams: { payment: 'initialization-failed' },
               });
@@ -120,6 +126,7 @@ export class CheckoutPageComponent implements OnInit {
         },
         error: (err) => {
           this.submitting = false;
+          this.checkoutState = 'failed';
           this.errorMessage = err.error?.message || 'Something went wrong placing your order.';
         },
       });

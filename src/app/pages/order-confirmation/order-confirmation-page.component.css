@@ -43,6 +43,9 @@
   color: var(--ink-soft);
   margin: -18px 0 24px;
 }
+.payment-note--failed {
+  color: var(--error);
+}
 
 .panel {
   background: var(--panel);

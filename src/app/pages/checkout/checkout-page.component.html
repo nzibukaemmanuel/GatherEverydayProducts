@@ -62,12 +62,18 @@
         </p>
       </div>
 
+      @if (checkoutState === 'pending') {
+        <p class="checkout-state" role="status">Order pending — opening secure payment checkout…</p>
+      }
+
       @if (errorMessage) {
-        <p class="error-banner">{{ errorMessage }}</p>
+        <p class="error-banner" role="alert">Checkout failed: {{ errorMessage }}</p>
       }
 
       <button type="submit" class="btn btn-primary btn-block" [disabled]="submitting">
-        {{ submitting ? 'Opening secure checkout…' : 'Continue to payment — ' + formatAmount(total) }}
+        {{
+          submitting ? 'Opening secure checkout…' : 'Continue to payment — ' + formatAmount(total)
+        }}
       </button>
     </form>
 

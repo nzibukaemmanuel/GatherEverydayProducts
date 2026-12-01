@@ -37,6 +37,7 @@ export interface Order {
   guest_email: string | null;
   currency: CurrencyCode;
   status: 'pending' | 'paid' | 'cancelled';
+  payment_status: 'pending' | 'successful' | 'failed' | null;
   subtotal: number;
   shipping_fee: number;
   total: number;

@@ -79,6 +79,11 @@
   font-size: 13px;
   margin-bottom: 16px;
 }
+.checkout-state {
+  color: var(--ink-soft);
+  font-size: 13px;
+  margin: 0 0 16px;
+}
 
 .summary {
   background: var(--panel);

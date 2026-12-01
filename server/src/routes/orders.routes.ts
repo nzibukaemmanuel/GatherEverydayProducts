@@ -56,9 +56,7 @@ ordersRouter.post('/', optionalAuth, (req, res) => {
     }
     const product = db
       .prepare('SELECT sku, name, price, price_rwf AS priceRwf FROM products WHERE sku = ?')
-      .get(item.sku) as
-      | ProductRow
-      | undefined;
+      .get(item.sku) as ProductRow | undefined;
     if (!product) {
       throw new ApiError(400, `Unknown product: ${item.sku}`);
     }
@@ -140,7 +138,8 @@ function loadOrder(orderId: number) {
   const order = db
     .prepare(
       `SELECT id, user_id, guest_email, guest_access_token_hash, currency, status, subtotal, shipping_fee, total,
-        shipping_name, shipping_address, shipping_city, shipping_postal, shipping_country, created_at
+        shipping_name, shipping_address, shipping_city, shipping_postal, shipping_country, created_at,
+        (SELECT status FROM payment_attempts WHERE order_id = orders.id ORDER BY id DESC LIMIT 1) AS payment_status
        FROM orders WHERE id = ?`,
     )
     .get(orderId) as
@@ -160,9 +159,12 @@ function loadOrder(orderId: number) {
         shipping_postal: string;
         shipping_country: string;
         created_at: string;
+        payment_status: 'pending' | 'successful' | 'failed' | null;
       }
     | undefined;
   if (!order) return null;
-  const items = db.prepare('SELECT sku, name, price, qty FROM order_items WHERE order_id = ?').all(orderId);
+  const items = db
+    .prepare('SELECT sku, name, price, qty FROM order_items WHERE order_id = ?')
+    .all(orderId);
   return { ...order, items };
 }

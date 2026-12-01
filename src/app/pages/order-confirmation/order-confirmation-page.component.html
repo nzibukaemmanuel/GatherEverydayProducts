@@ -20,17 +20,23 @@
       }
     </h1>
     <p class="order-number">Order #{{ order.id }}</p>
-    @if (order.status === 'pending') {
-      <p class="payment-note">
-        @if (paymentStatus === 'failed') {
-          Your order is still pending. Please retry payment to complete it.
-        } @else if (paymentStatus === 'successful') {
-          Payment was received and is awaiting secure confirmation. Please do not retry yet.
-        } @else {
-          Payment has not yet been confirmed for this order.
-        }
-      </p>
-    }
+    <p
+      class="payment-note"
+      role="status"
+      [class.payment-note--failed]="paymentStatus === 'failed' && order.status !== 'paid'"
+    >
+      @if (order.status === 'cancelled') {
+        Order cancelled. No payment is due.
+      } @else if (order.status === 'paid') {
+        Payment paid and order confirmed.
+      } @else if (paymentStatus === 'failed') {
+        Payment failed. Retry payment to complete this pending order.
+      } @else if (paymentStatus === 'successful') {
+        Payment received and awaiting secure confirmation. Please do not retry yet.
+      } @else {
+        Payment pending confirmation from the provider.
+      }
+    </p>
     @if (paymentError) {
       <p class="payment-error">{{ paymentError }}</p>
     }

@@ -33,6 +33,7 @@ export class OrderConfirmationPageComponent implements OnInit {
     const reference = this.route.snapshot.queryParamMap.get('tx_ref');
     const transactionId = this.route.snapshot.queryParamMap.get('transaction_id');
     if (this.route.snapshot.queryParamMap.get('payment') === 'initialization-failed') {
+      this.paymentStatus = 'failed';
       this.paymentError = 'Could not start checkout. You can try again below.';
     }
 
@@ -79,7 +80,14 @@ export class OrderConfirmationPageComponent implements OnInit {
 
   private loadOrder(orderId: string): void {
     this.ordersService.getById(orderId).subscribe({
-      next: (order) => (this.order = order),
+      next: (order) => {
+        this.order = order;
+        if (order.payment_status === 'successful' || order.payment_status === 'failed') {
+          this.paymentStatus = order.payment_status;
+        } else if (this.paymentStatus === null) {
+          this.paymentStatus = order.payment_status;
+        }
+      },
       error: () => (this.notFound = true),
     });
   }
