@@ -10,7 +10,11 @@
       @if (product.badge) {
         <span class="badge">{{ product.badge }}</span>
       }
-      <app-icon [name]="product.icon" [size]="120"></app-icon>
+      @if (product.imageUrl) {
+        <img class="photo" [src]="product.imageUrl" [alt]="product.name" />
+      } @else {
+        <app-icon [name]="product.icon" [size]="120"></app-icon>
+      }
     </div>
 
     <div class="info">
