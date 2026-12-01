@@ -10,11 +10,13 @@ import { ordersRouter } from './routes/orders.routes';
 import { paymentsRouter } from './routes/payments.routes';
 import { productsRouter } from './routes/products.routes';
 import { errorHandler } from './lib/errors';
+import { UPLOAD_DIR } from './lib/uploads';
 
 const app = express();
 app.use(cors());
 app.use(express.json());
 
+app.use('/api/uploads', express.static(UPLOAD_DIR, { maxAge: '7d', immutable: true }));
 app.use('/api/categories', categoriesRouter);
 app.use('/api/products', productsRouter);
 app.use('/api/auth', authRouter);
