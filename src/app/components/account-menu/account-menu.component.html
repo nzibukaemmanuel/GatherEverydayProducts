@@ -6,6 +6,9 @@
   @if (open) {
     <div class="popover">
       <div class="signed-in-as">Signed in as<br /><strong>{{ user.name }}</strong></div>
+      @if (user.isAdmin) {
+        <a class="logout-btn" routerLink="/admin/products/new" (click)="open = false">Add product</a>
+      }
       <button class="logout-btn" (click)="logout()">Log out</button>
     </div>
   }

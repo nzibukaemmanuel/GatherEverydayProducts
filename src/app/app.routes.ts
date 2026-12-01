@@ -6,7 +6,11 @@ import { SearchPageComponent } from './pages/search/search-page.component';
 import { CheckoutPageComponent } from './pages/checkout/checkout-page.component';
 import { OrderConfirmationPageComponent } from './pages/order-confirmation/order-confirmation-page.component';
 
+import { AddProductPageComponent } from './pages/add-product/add-product-page.component';
+import { adminGuard } from './core/admin.guard';
+
 export const routes: Routes = [
+  { path: 'admin/products/new', component: AddProductPageComponent, canActivate: [adminGuard] },
   { path: '', component: HomePageComponent },
   { path: 'category/:slug', component: ProductListPageComponent },
   { path: 'products', component: ProductListPageComponent },

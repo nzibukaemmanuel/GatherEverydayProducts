@@ -1,11 +1,12 @@
 import { Component, ElementRef, HostListener, Input } from '@angular/core';
+import { RouterLink } from '@angular/router';
 import { IconComponent } from '../icon/icon.component';
 import { AuthService, AuthUser } from '../../core/auth.service';
 
 @Component({
   selector: 'app-account-menu',
   standalone: true,
-  imports: [IconComponent],
+  imports: [IconComponent, RouterLink],
   templateUrl: './account-menu.component.html',
   styleUrl: './account-menu.component.css',
 })

@@ -42,3 +42,11 @@
 .logout-btn:active {
   box-shadow: var(--shadow-inset-sm);
 }
+
+a.logout-btn {
+  display: block;
+  box-sizing: border-box;
+  text-align: center;
+  text-decoration: none;
+  margin-bottom: 8px;
+}
