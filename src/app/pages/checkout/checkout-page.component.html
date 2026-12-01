@@ -30,24 +30,35 @@
         <div class="field-row">
           <div class="field">
             <label for="city">City</label>
-            <input id="city" formControlName="city" placeholder="Accra" />
+            <input id="city" formControlName="city" placeholder="Kigali" />
           </div>
           <div class="field">
             <label for="postal">Postal code</label>
-            <input id="postal" formControlName="postal" placeholder="00233" />
+            <input id="postal" formControlName="postal" placeholder="Postal code" />
           </div>
         </div>
         <div class="field">
           <label for="country">Country</label>
-          <input id="country" formControlName="country" placeholder="Ghana" />
+          <input id="country" formControlName="country" placeholder="Rwanda" />
         </div>
       </div>
 
       <div class="panel">
         <h2>Payment</h2>
+        <div class="field">
+          <label for="checkout-currency">Pay currency</label>
+          <select
+            id="checkout-currency"
+            [value]="currencyService.currency"
+            (change)="onCurrencyChange($event)"
+          >
+            <option value="USD">US dollars (USD)</option>
+            <option value="RWF">Rwandan francs (RWF)</option>
+          </select>
+        </div>
         <p class="note">
-          Payments are not connected yet. This creates a pending order; no card details are collected
-          and no payment is taken.
+          You’ll continue to Flutterwave’s secure checkout. Card details are entered there, not on
+          this site.
         </p>
       </div>
 
@@ -56,7 +67,7 @@
       }
 
       <button type="submit" class="btn btn-primary btn-block" [disabled]="submitting">
-        {{ submitting ? 'Placing order…' : 'Place pending order — $' + total }}
+        {{ submitting ? 'Opening secure checkout…' : 'Continue to payment — ' + formatAmount(total) }}
       </button>
     </form>
 
@@ -66,22 +77,22 @@
         @for (item of items; track item.sku) {
           <div class="line">
             <span>{{ item.name }} × {{ item.qty }}</span>
-            <span>${{ item.price * item.qty }}</span>
+            <span>{{ formatAmount(itemPrice(item) * item.qty) }}</span>
           </div>
         }
       </div>
       <div class="totals">
         <div class="line">
           <span>Subtotal</span>
-          <span>${{ subtotal }}</span>
+          <span>{{ formatAmount(subtotal) }}</span>
         </div>
         <div class="line">
           <span>Shipping</span>
-          <span>{{ shippingFee === 0 ? 'Free' : '$' + shippingFee }}</span>
+          <span>{{ shippingFee === 0 ? 'Free' : formatAmount(shippingFee) }}</span>
         </div>
         <div class="line total">
           <span>Total</span>
-          <span>${{ total }}</span>
+          <span>{{ formatAmount(total) }}</span>
         </div>
       </div>
     </aside>

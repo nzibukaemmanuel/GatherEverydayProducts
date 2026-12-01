@@ -1,5 +1,5 @@
 @if (open$ | async) {
-  <div class="cart-backdrop" (click)="close()"></div>
+  <button type="button" class="cart-backdrop" aria-label="Close cart" (click)="close()"></button>
 
   <aside class="cart-panel" role="dialog" aria-label="Cart">
     <div class="cart-head">
@@ -18,7 +18,9 @@
             </span>
             <div class="line-info">
               <div class="line-name">{{ item.name }}</div>
-              <div class="line-price">${{ item.price }}</div>
+              <div class="line-price">
+                {{ currencyService.formatProduct(item.price, item.priceRwf) }}
+              </div>
               <div class="stepper">
                 <button type="button" aria-label="Decrease quantity" (click)="changeQty(item, -1)">
                   <app-icon name="minus" [size]="12"></app-icon>
@@ -29,7 +31,11 @@
                 </button>
               </div>
             </div>
-            <button class="remove-btn" [attr.aria-label]="'Remove ' + item.name" (click)="remove(item.sku)">
+            <button
+              class="remove-btn"
+              [attr.aria-label]="'Remove ' + item.name"
+              (click)="remove(item.sku)"
+            >
               <app-icon name="trash" [size]="16"></app-icon>
             </button>
           </div>
@@ -39,7 +45,7 @@
       <div class="cart-footer">
         <div class="subtotal-row">
           <span>Subtotal</span>
-          <span>${{ subtotal$ | async }}</span>
+          <span>{{ formatSubtotal(subtotal$ | async) }}</span>
         </div>
         <a class="btn btn-primary btn-block" routerLink="/checkout" (click)="close()">Checkout</a>
       </div>

@@ -13,6 +13,8 @@
         Thank you — order confirmed
       } @else if (order.status === 'cancelled') {
         This order was cancelled
+      } @else if (paymentStatus === 'failed') {
+        Payment was not completed
       } @else {
         Order received — payment pending
       }
@@ -20,8 +22,15 @@
     <p class="order-number">Order #{{ order.id }}</p>
     @if (order.status === 'pending') {
       <p class="payment-note">
-        No payment has been taken. Payment processing is not connected yet.
+        @if (paymentStatus === 'failed') {
+          Your order is still pending. Please retry payment to complete it.
+        } @else {
+          Payment has not yet been confirmed for this order.
+        }
       </p>
+    }
+    @if (paymentError) {
+      <p class="payment-error">{{ paymentError }}</p>
     }
 
     <div class="panel">
@@ -29,22 +38,22 @@
         @for (item of order.items; track item.sku) {
           <div class="line">
             <span>{{ item.name }} × {{ item.qty }}</span>
-            <span>${{ item.price * item.qty }}</span>
+            <span>{{ formatAmount(item.price * item.qty) }}</span>
           </div>
         }
       </div>
       <div class="totals">
         <div class="line">
           <span>Subtotal</span>
-          <span>${{ order.subtotal }}</span>
+          <span>{{ formatAmount(order.subtotal) }}</span>
         </div>
         <div class="line">
           <span>Shipping</span>
-          <span>{{ order.shipping_fee === 0 ? 'Free' : '$' + order.shipping_fee }}</span>
+          <span>{{ order.shipping_fee === 0 ? 'Free' : formatAmount(order.shipping_fee) }}</span>
         </div>
         <div class="line total">
           <span>Total</span>
-          <span>${{ order.total }}</span>
+          <span>{{ formatAmount(order.total) }}</span>
         </div>
       </div>
     </div>
@@ -59,6 +68,11 @@
       </p>
     </div>
 
+    @if (order.status === 'pending') {
+      <button class="btn btn-primary" type="button" [disabled]="retryingPayment" (click)="retryPayment()">
+        {{ retryingPayment ? 'Opening checkout…' : 'Retry payment' }}
+      </button>
+    }
     <a class="btn btn-ghost" routerLink="/products">Continue shopping</a>
   </section>
 }

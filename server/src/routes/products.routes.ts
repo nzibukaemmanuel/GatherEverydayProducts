@@ -5,7 +5,7 @@ import { ApiError } from '../lib/errors';
 export const productsRouter = Router();
 
 const PRODUCT_COLUMNS = `
-  p.sku, p.name, p.description, p.price, p.icon, p.tint, p.badge, p.rating,
+  p.sku, p.name, p.description, p.price, p.price_rwf AS priceRwf, p.icon, p.tint, p.badge, p.rating,
   p.featured, c.slug AS category
 `;
 

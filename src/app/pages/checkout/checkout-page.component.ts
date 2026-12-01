@@ -1,14 +1,16 @@
 import { AsyncPipe } from '@angular/common';
-import { Component } from '@angular/core';
+import { Component, DestroyRef, inject, OnInit } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { Observable } from 'rxjs';
 import { AuthService, AuthUser } from '../../core/auth.service';
 import { CartItem, CartService } from '../../core/cart.service';
 import { OrdersService } from '../../core/orders.service';
+import { CurrencyCode, CurrencyService } from '../../core/currency.service';
 
-const SHIPPING_FEE = 6;
-const FREE_SHIPPING_THRESHOLD = 75;
+const SHIPPING_FEE: Record<CurrencyCode, number> = { USD: 6, RWF: 9000 };
+const FREE_SHIPPING_THRESHOLD: Record<CurrencyCode, number> = { USD: 75, RWF: 111000 };
 
 @Component({
   selector: 'app-checkout-page',
@@ -17,9 +19,16 @@ const FREE_SHIPPING_THRESHOLD = 75;
   templateUrl: './checkout-page.component.html',
   styleUrl: './checkout-page.component.css',
 })
-export class CheckoutPageComponent {
-  readonly currentUser$: Observable<AuthUser | null>;
-  items: CartItem[] = [];
+export class CheckoutPageComponent implements OnInit {
+  private readonly destroyRef = inject(DestroyRef);
+  private readonly fb = inject(FormBuilder);
+  private readonly cartService = inject(CartService);
+  private readonly authService = inject(AuthService);
+  private readonly ordersService = inject(OrdersService);
+  private readonly router = inject(Router);
+  readonly currencyService = inject(CurrencyService);
+  readonly currentUser$: Observable<AuthUser | null> = this.authService.currentUser$;
+  items: CartItem[] = this.cartService.items;
   submitting = false;
   errorMessage: string | null = null;
 
@@ -32,16 +41,8 @@ export class CheckoutPageComponent {
     country: ['', Validators.required],
   });
 
-  constructor(
-    private readonly fb: FormBuilder,
-    private readonly cartService: CartService,
-    private readonly authService: AuthService,
-    private readonly ordersService: OrdersService,
-    private readonly router: Router,
-  ) {
-    this.currentUser$ = this.authService.currentUser$;
-    this.items = this.cartService.items;
-    this.currentUser$.subscribe((user) => {
+  ngOnInit(): void {
+    this.currentUser$.pipe(takeUntilDestroyed(this.destroyRef)).subscribe((user) => {
       if (user) {
         this.shippingForm.get('email')?.clearValidators();
         this.shippingForm.get('email')?.updateValueAndValidity();
@@ -50,20 +51,39 @@ export class CheckoutPageComponent {
   }
 
   get subtotal(): number {
-    return this.items.reduce((sum, item) => sum + item.price * item.qty, 0);
+    return this.items.reduce((sum, item) => sum + this.itemPrice(item) * item.qty, 0);
   }
 
   get shippingFee(): number {
-    return this.subtotal >= FREE_SHIPPING_THRESHOLD ? 0 : SHIPPING_FEE;
+    const currency = this.currencyService.currency;
+    return this.subtotal >= FREE_SHIPPING_THRESHOLD[currency] ? 0 : SHIPPING_FEE[currency];
   }
 
   get total(): number {
     return this.subtotal + this.shippingFee;
   }
 
+  itemPrice(item: CartItem): number {
+    return this.currencyService.price(item.price, item.priceRwf);
+  }
+
+  formatAmount(amount: number): string {
+    return this.currencyService.format(amount);
+  }
+
+  onCurrencyChange(event: Event): void {
+    if (event.target instanceof HTMLSelectElement) {
+      this.currencyService.setCurrency(event.target.value);
+    }
+  }
+
   submit(): void {
     if (this.shippingForm.invalid || this.items.length === 0) {
       this.shippingForm.markAllAsTouched();
+      return;
+    }
+    if (this.currencyService.currency === 'RWF' && this.items.some((item) => item.priceRwf <= 0)) {
+      this.errorMessage = 'One or more items do not have an RWF price yet.';
       return;
     }
 
@@ -76,6 +96,7 @@ export class CheckoutPageComponent {
     this.ordersService
       .create({
         items: this.items.map((item) => ({ sku: item.sku, qty: item.qty })),
+        currency: this.currencyService.currency,
         shipping: {
           name: shipping.name!,
           address: shipping.address!,
@@ -87,8 +108,15 @@ export class CheckoutPageComponent {
       })
       .subscribe({
         next: (order) => {
-          this.cartService.clear();
-          this.router.navigate(['/order-confirmation', order.id]);
+          this.ordersService.startPayment(order.id).subscribe({
+            next: ({ checkoutUrl }) => window.location.assign(checkoutUrl),
+            error: () => {
+              this.submitting = false;
+              this.router.navigate(['/order-confirmation', order.id], {
+                queryParams: { payment: 'initialization-failed' },
+              });
+            },
+          });
         },
         error: (err) => {
           this.submitting = false;

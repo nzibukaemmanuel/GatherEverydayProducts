@@ -98,6 +98,16 @@ nav.primary-nav a:hover {
   gap: 6px;
   flex-shrink: 0;
 }
+.currency-select {
+  border: 0;
+  border-radius: 999px;
+  padding: 8px 10px;
+  background: var(--panel);
+  color: var(--ink);
+  font: inherit;
+  font-size: 12px;
+  box-shadow: var(--shadow-inset-sm);
+}
 .hamburger {
   display: none;
 }

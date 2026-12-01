@@ -25,6 +25,7 @@ db.exec(`
     name TEXT NOT NULL,
     description TEXT NOT NULL DEFAULT '',
     price REAL NOT NULL,
+    price_rwf INTEGER,
     icon TEXT NOT NULL,
     tint TEXT NOT NULL CHECK (tint IN ('accent','teal','sand')),
     badge TEXT,
@@ -54,6 +55,7 @@ db.exec(`
     user_id INTEGER REFERENCES users(id),
     guest_email TEXT,
     guest_access_token_hash TEXT,
+    currency TEXT NOT NULL DEFAULT 'USD' CHECK (currency IN ('USD','RWF')),
     status TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending','paid','cancelled')),
     subtotal REAL NOT NULL,
     shipping_fee REAL NOT NULL DEFAULT 0,
@@ -75,11 +77,47 @@ db.exec(`
     price REAL NOT NULL,
     qty INTEGER NOT NULL CHECK (qty > 0)
   );
+
+  CREATE TABLE IF NOT EXISTS payment_attempts (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    order_id INTEGER NOT NULL REFERENCES orders(id) ON DELETE CASCADE,
+    provider TEXT NOT NULL CHECK (provider = 'flutterwave'),
+    reference TEXT NOT NULL UNIQUE,
+    checkout_url TEXT,
+    currency TEXT NOT NULL CHECK (currency IN ('USD','RWF')),
+    amount REAL NOT NULL,
+    status TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending','successful','failed')),
+    provider_transaction_id TEXT UNIQUE,
+    created_at TEXT NOT NULL DEFAULT (datetime('now')),
+    updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+  );
+
+  CREATE UNIQUE INDEX IF NOT EXISTS idx_payment_attempts_one_pending_per_order
+    ON payment_attempts(order_id) WHERE status = 'pending';
 `);
+
+const productColumns = db.prepare('PRAGMA table_info(products)').all() as { name: string }[];
+if (!productColumns.some((column) => column.name === 'price_rwf')) {
+  db.exec('ALTER TABLE products ADD COLUMN price_rwf INTEGER');
+}
+// Starter prices use the 1 Dec 2026 USD/RWF rate, rounded to the nearest RWF 1,000.
+const initialRwfPrices = [
+  { sku: 'GT-0142', price: 36000 },
+  { sku: 'GT-0087', price: 56000 },
+  { sku: 'GT-0203', price: 142000 },
+  { sku: 'GT-0056', price: 77000 },
+  { sku: 'GT-0119', price: 28000 },
+  { sku: 'GT-0031', price: 65000 },
+];
+const updateRwfPrice = db.prepare('UPDATE products SET price_rwf = @price WHERE sku = @sku AND price_rwf IS NULL');
+for (const price of initialRwfPrices) updateRwfPrice.run(price);
 
 const orderColumns = db.prepare('PRAGMA table_info(orders)').all() as { name: string }[];
 if (!orderColumns.some((column) => column.name === 'guest_access_token_hash')) {
   db.exec('ALTER TABLE orders ADD COLUMN guest_access_token_hash TEXT');
+}
+if (!orderColumns.some((column) => column.name === 'currency')) {
+  db.exec("ALTER TABLE orders ADD COLUMN currency TEXT NOT NULL DEFAULT 'USD'");
 }
 
 const categoryCount = (db.prepare('SELECT COUNT(*) AS n FROM categories').get() as { n: number }).n;
@@ -105,8 +143,8 @@ if (categoryCount === 0) {
   );
 
   const insertProduct = db.prepare(`
-    INSERT INTO products (sku, name, description, price, icon, tint, badge, rating, category_id, featured)
-    VALUES (@sku, @name, @description, @price, @icon, @tint, @badge, @rating, @categoryId, @featured)
+    INSERT INTO products (sku, name, description, price, price_rwf, icon, tint, badge, rating, category_id, featured)
+    VALUES (@sku, @name, @description, @price, @priceRwf, @icon, @tint, @badge, @rating, @categoryId, @featured)
   `);
   const products = [
     {
@@ -114,6 +152,7 @@ if (categoryCount === 0) {
       name: 'Kessel Stoneware Mug',
       description: 'A hand-glazed stoneware mug with a wide grip and a satisfying weight — built for everyday coffee, not the display shelf.',
       price: 24,
+      priceRwf: 36000,
       icon: 'mug',
       tint: 'teal',
       badge: 'New',
@@ -126,6 +165,7 @@ if (categoryCount === 0) {
       name: 'Terra Planter, Small',
       description: 'A compact terracotta planter with a built-in drainage saucer, sized for windowsill herbs and small succulents.',
       price: 38,
+      priceRwf: 56000,
       icon: 'plant',
       tint: 'accent',
       badge: null,
@@ -138,6 +178,7 @@ if (categoryCount === 0) {
       name: 'Wick Table Lamp',
       description: 'A soft-glow table lamp with a fabric shade and a solid oak base — reading light that looks good switched off, too.',
       price: 96,
+      priceRwf: 142000,
       icon: 'lamp',
       tint: 'sand',
       badge: 'Bestseller',
@@ -150,6 +191,7 @@ if (categoryCount === 0) {
       name: 'Field Tote, Canvas',
       description: 'A heavyweight canvas tote with reinforced straps and an interior pocket — built to carry groceries or a laptop equally well.',
       price: 52,
+      priceRwf: 77000,
       icon: 'bag',
       tint: 'teal',
       badge: null,
@@ -162,6 +204,7 @@ if (categoryCount === 0) {
       name: 'Ash Taper Candle Set',
       description: 'A set of six unscented taper candles in a soft ash hue, hand-dipped for a slow, even burn.',
       price: 19,
+      priceRwf: 28000,
       icon: 'candle',
       tint: 'accent',
       badge: null,
@@ -174,6 +217,7 @@ if (categoryCount === 0) {
       name: 'Hearth Serving Bowl',
       description: 'A wide stoneware serving bowl with a matte glaze, sized for salads, sides, or fruit on the counter.',
       price: 44,
+      priceRwf: 65000,
       icon: 'bowl',
       tint: 'sand',
       badge: 'New',

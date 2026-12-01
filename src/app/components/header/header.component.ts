@@ -10,6 +10,7 @@ import { ThemeService } from '../../core/theme.service';
 import { AuthService } from '../../core/auth.service';
 import { CartService } from '../../core/cart.service';
 import { CartDrawerService } from '../../core/cart-drawer.service';
+import { CurrencyService } from '../../core/currency.service';
 
 interface NavLink {
   label: string;
@@ -30,6 +31,7 @@ export class HeaderComponent {
   readonly authService = inject(AuthService);
   readonly cartService = inject(CartService);
   readonly cartDrawer = inject(CartDrawerService);
+  readonly currencyService = inject(CurrencyService);
 
   mobileNavOpen = false;
   sidebarOpen = false;
@@ -65,6 +67,12 @@ export class HeaderComponent {
     if (!q) return;
     this.router.navigate(['/search'], { queryParams: { q } });
     this.mobileNavOpen = false;
+  }
+
+  onCurrencyChange(event: Event): void {
+    if (event.target instanceof HTMLSelectElement) {
+      this.currencyService.setCurrency(event.target.value);
+    }
   }
 
   openLogin(): void {

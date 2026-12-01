@@ -21,6 +21,7 @@ export interface Product {
   name: string;
   description?: string;
   price: number;
+  priceRwf: number;
   icon: string;
   tint: Tint;
   badge?: string;

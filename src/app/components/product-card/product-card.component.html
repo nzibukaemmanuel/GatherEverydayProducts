@@ -22,7 +22,7 @@
 
   <div class="row-bottom">
     <div>
-      <div class="pprice">${{ product.price }}</div>
+      <div class="pprice">{{ currencyService.formatProduct(product.price, product.priceRwf) }}</div>
       <div class="dots">
         @for (filled of ratingDots(product.rating); track $index) {
           <span [class.off]="!filled"></span>

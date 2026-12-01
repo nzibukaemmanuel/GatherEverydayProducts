@@ -1,11 +1,12 @@
 import { NgClass } from '@angular/common';
-import { Component, OnInit } from '@angular/core';
+import { Component, inject, OnInit } from '@angular/core';
 import { ActivatedRoute, RouterLink } from '@angular/router';
 import { switchMap } from 'rxjs/operators';
 import { IconComponent } from '../../components/icon/icon.component';
 import { ProductCardComponent } from '../../components/product-card/product-card.component';
 import { CartDrawerService } from '../../core/cart-drawer.service';
 import { CartService } from '../../core/cart.service';
+import { CurrencyService } from '../../core/currency.service';
 import { ProductsService } from '../../core/products.service';
 import { Product } from '../../models/catalog.models';
 
@@ -17,17 +18,15 @@ import { Product } from '../../models/catalog.models';
   styleUrl: './product-detail-page.component.css',
 })
 export class ProductDetailPageComponent implements OnInit {
+  readonly currencyService = inject(CurrencyService);
+  private readonly route = inject(ActivatedRoute);
+  private readonly productsService = inject(ProductsService);
+  private readonly cartService = inject(CartService);
+  private readonly cartDrawer = inject(CartDrawerService);
   product: Product | null = null;
   related: Product[] = [];
   notFound = false;
   qty = 1;
-
-  constructor(
-    private readonly route: ActivatedRoute,
-    private readonly productsService: ProductsService,
-    private readonly cartService: CartService,
-    private readonly cartDrawer: CartDrawerService,
-  ) {}
 
   ngOnInit(): void {
     this.route.paramMap

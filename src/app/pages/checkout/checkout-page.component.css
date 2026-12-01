@@ -50,7 +50,8 @@
   font-weight: 600;
   margin-bottom: 6px;
 }
-.field input {
+.field input,
+.field select {
   width: 100%;
   border: none;
   border-radius: var(--radius-sm);

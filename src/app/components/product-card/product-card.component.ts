@@ -1,8 +1,9 @@
 import { NgClass } from '@angular/common';
-import { Component, Input } from '@angular/core';
+import { Component, inject, Input } from '@angular/core';
 import { Router } from '@angular/router';
 import { IconComponent } from '../icon/icon.component';
 import { CartService } from '../../core/cart.service';
+import { CurrencyService } from '../../core/currency.service';
 import { Product } from '../../models/catalog.models';
 
 @Component({
@@ -14,13 +15,11 @@ import { Product } from '../../models/catalog.models';
 })
 export class ProductCardComponent {
   @Input({ required: true }) product!: Product;
+  readonly currencyService = inject(CurrencyService);
+  private readonly router = inject(Router);
+  private readonly cartService = inject(CartService);
 
   justAdded = false;
-
-  constructor(
-    private readonly router: Router,
-    private readonly cartService: CartService,
-  ) {}
 
   ratingDots(rating: number): boolean[] {
     return [0, 1, 2].map((i) => i < rating);

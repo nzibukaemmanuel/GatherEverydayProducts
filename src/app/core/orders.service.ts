@@ -1,7 +1,8 @@
 import { HttpClient } from '@angular/common/http';
-import { Injectable } from '@angular/core';
+import { inject, Injectable } from '@angular/core';
 import { Observable, tap } from 'rxjs';
 import { environment } from '../../environments/environment';
+import { CurrencyCode } from './currency.service';
 
 export interface ShippingDetails {
   name: string;
@@ -20,6 +21,7 @@ export interface CreateOrderRequest {
   items: OrderItemInput[];
   shipping: ShippingDetails;
   guestEmail?: string;
+  currency: CurrencyCode;
 }
 
 export interface OrderItem {
@@ -33,6 +35,7 @@ export interface Order {
   id: number;
   user_id: number | null;
   guest_email: string | null;
+  currency: CurrencyCode;
   status: 'pending' | 'paid' | 'cancelled';
   subtotal: number;
   shipping_fee: number;
@@ -50,9 +53,15 @@ interface CreateOrderResponse extends Order {
   guestAccessToken?: string;
 }
 
+export interface PaymentVerification {
+  orderId: number;
+  orderStatus: Order['status'];
+  paymentStatus: 'pending' | 'successful' | 'failed';
+}
+
 @Injectable({ providedIn: 'root' })
 export class OrdersService {
-  constructor(private readonly http: HttpClient) {}
+  private readonly http = inject(HttpClient);
 
   create(order: CreateOrderRequest): Observable<Order> {
     return this.http.post<CreateOrderResponse>(`${environment.apiUrl}/orders`, order).pipe(
@@ -65,10 +74,34 @@ export class OrdersService {
   }
 
   getById(id: number | string): Observable<Order> {
-    const guestAccessToken = sessionStorage.getItem(this.guestTokenKey(id));
     return this.http.get<Order>(`${environment.apiUrl}/orders/${id}`, {
-      headers: guestAccessToken ? { 'X-Guest-Order-Token': guestAccessToken } : {},
+      headers: this.guestTokenHeaders(id),
     });
+  }
+
+  startPayment(id: number | string): Observable<{ checkoutUrl: string }> {
+    return this.http.post<{ checkoutUrl: string }>(
+      `${environment.apiUrl}/payments/orders/${id}/checkout`,
+      {},
+      { headers: this.guestTokenHeaders(id) },
+    );
+  }
+
+  verifyPayment(
+    id: number | string,
+    reference: string,
+    transactionId: string | null,
+  ): Observable<PaymentVerification> {
+    return this.http.post<PaymentVerification>(
+      `${environment.apiUrl}/payments/flutterwave/verify`,
+      { reference, transactionId },
+      { headers: this.guestTokenHeaders(id) },
+    );
+  }
+
+  private guestTokenHeaders(id: number | string): Record<string, string> {
+    const guestAccessToken = sessionStorage.getItem(this.guestTokenKey(id));
+    return guestAccessToken ? { 'X-Guest-Order-Token': guestAccessToken } : {};
   }
 
   private guestTokenKey(id: number | string): string {

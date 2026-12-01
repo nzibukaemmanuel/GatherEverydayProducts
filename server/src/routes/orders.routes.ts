@@ -4,6 +4,7 @@ import { db } from '../db';
 import { ApiError } from '../lib/errors';
 import { requireEmail, requireString } from '../lib/validate';
 import { optionalAuth } from '../lib/auth';
+import { assertOrderAccess, hashGuestOrderToken } from '../lib/order-access';
 
 export const ordersRouter = Router();
 
@@ -19,18 +20,19 @@ interface ProductRow {
   sku: string;
   name: string;
   price: number;
-}
-
-function hashGuestOrderToken(token: string): string {
-  return crypto.createHash('sha256').update(token).digest('hex');
+  priceRwf: number | null;
 }
 
 ordersRouter.post('/', optionalAuth, (req, res) => {
-  const { items, shipping, guestEmail } = req.body as {
+  const { items, shipping, guestEmail, currency } = req.body as {
     items?: OrderItemInput[];
     shipping?: Record<string, unknown>;
     guestEmail?: string;
+    currency?: string;
   };
+  if (currency !== 'USD' && currency !== 'RWF') {
+    throw new ApiError(400, 'Choose USD or RWF for your order.');
+  }
 
   if (!Array.isArray(items) || items.length === 0) {
     throw new ApiError(400, 'Your cart is empty.');
@@ -52,25 +54,41 @@ ordersRouter.post('/', optionalAuth, (req, res) => {
     if (!item.sku || !Number.isInteger(item.qty) || item.qty <= 0) {
       throw new ApiError(400, 'Invalid cart item.');
     }
-    const product = db.prepare('SELECT sku, name, price FROM products WHERE sku = ?').get(item.sku) as
+    const product = db
+      .prepare('SELECT sku, name, price, price_rwf AS priceRwf FROM products WHERE sku = ?')
+      .get(item.sku) as
       | ProductRow
       | undefined;
     if (!product) {
       throw new ApiError(400, `Unknown product: ${item.sku}`);
     }
-    return { ...product, qty: item.qty };
+    const price = currency === 'RWF' ? product.priceRwf : product.price;
+    if (
+      price === null ||
+      !Number.isFinite(price) ||
+      price <= 0 ||
+      (currency === 'RWF' && !Number.isSafeInteger(price))
+    ) {
+      throw new ApiError(400, `A ${currency} price is not configured for ${item.sku}.`);
+    }
+    return { sku: product.sku, name: product.name, price, qty: item.qty };
   });
 
   const subtotal = resolvedItems.reduce((sum, item) => sum + item.price * item.qty, 0);
-  const shippingFee = subtotal >= FREE_SHIPPING_THRESHOLD ? 0 : SHIPPING_FEE;
+  const shippingFee =
+    subtotal >= (currency === 'RWF' ? 111000 : FREE_SHIPPING_THRESHOLD)
+      ? 0
+      : currency === 'RWF'
+        ? 9000
+        : SHIPPING_FEE;
   const total = subtotal + shippingFee;
   const guestAccessToken = req.user ? null : crypto.randomBytes(32).toString('hex');
 
   const insertOrder = db.prepare(`
     INSERT INTO orders (
-      user_id, guest_email, guest_access_token_hash, status, subtotal, shipping_fee, total,
+      user_id, guest_email, guest_access_token_hash, currency, status, subtotal, shipping_fee, total,
       shipping_name, shipping_address, shipping_city, shipping_postal, shipping_country
-    ) VALUES (@userId, @guestEmail, @guestAccessTokenHash, 'pending', @subtotal, @shippingFee, @total, @shippingName, @shippingAddress, @shippingCity, @shippingPostal, @shippingCountry)
+    ) VALUES (@userId, @guestEmail, @guestAccessTokenHash, @currency, 'pending', @subtotal, @shippingFee, @total, @shippingName, @shippingAddress, @shippingCity, @shippingPostal, @shippingCountry)
   `);
   const insertItem = db.prepare(`
     INSERT INTO order_items (order_id, sku, name, price, qty) VALUES (@orderId, @sku, @name, @price, @qty)
@@ -81,6 +99,7 @@ ordersRouter.post('/', optionalAuth, (req, res) => {
       userId: req.user?.id ?? null,
       guestEmail: req.user ? null : requireEmail({ email: guestEmail }),
       guestAccessTokenHash: guestAccessToken ? hashGuestOrderToken(guestAccessToken) : null,
+      currency,
       subtotal,
       shippingFee,
       total,
@@ -96,7 +115,10 @@ ordersRouter.post('/', optionalAuth, (req, res) => {
     return Number(lastInsertRowid);
   })();
 
-  res.status(201).json({ ...loadOrder(orderId), ...(guestAccessToken ? { guestAccessToken } : {}) });
+  const createdOrder = loadOrder(orderId);
+  if (!createdOrder) throw new ApiError(500, 'The order could not be loaded after creation.');
+  const { guest_access_token_hash: _tokenHash, ...safeOrder } = createdOrder;
+  res.status(201).json({ ...safeOrder, ...(guestAccessToken ? { guestAccessToken } : {}) });
 });
 
 ordersRouter.get('/:id', optionalAuth, (req, res) => {
@@ -108,18 +130,7 @@ ordersRouter.get('/:id', optionalAuth, (req, res) => {
   if (!order) {
     throw new ApiError(404, 'Order not found.');
   }
-
-  if (order.user_id !== null) {
-    if (req.user?.id !== order.user_id) {
-      throw new ApiError(404, 'Order not found.');
-    }
-  } else {
-    const guestAccessToken = req.get('X-Guest-Order-Token');
-    const tokenHash = order.guest_access_token_hash;
-    if (!guestAccessToken || !tokenHash || hashGuestOrderToken(guestAccessToken) !== tokenHash) {
-      throw new ApiError(404, 'Order not found.');
-    }
-  }
+  assertOrderAccess(req, order);
 
   const { guest_access_token_hash: _tokenHash, ...safeOrder } = order;
   res.json(safeOrder);
@@ -128,7 +139,7 @@ ordersRouter.get('/:id', optionalAuth, (req, res) => {
 function loadOrder(orderId: number) {
   const order = db
     .prepare(
-      `SELECT id, user_id, guest_email, guest_access_token_hash, status, subtotal, shipping_fee, total,
+      `SELECT id, user_id, guest_email, guest_access_token_hash, currency, status, subtotal, shipping_fee, total,
         shipping_name, shipping_address, shipping_city, shipping_postal, shipping_country, created_at
        FROM orders WHERE id = ?`,
     )
@@ -138,6 +149,7 @@ function loadOrder(orderId: number) {
         user_id: number | null;
         guest_email: string | null;
         guest_access_token_hash: string | null;
+        currency: 'USD' | 'RWF';
         status: string;
         subtotal: number;
         shipping_fee: number;

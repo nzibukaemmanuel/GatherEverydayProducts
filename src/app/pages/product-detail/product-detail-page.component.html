@@ -25,7 +25,7 @@
         }
       </div>
       <p class="description">{{ product.description }}</p>
-      <div class="price">${{ product.price }}</div>
+      <div class="price">{{ currencyService.formatProduct(product.price, product.priceRwf) }}</div>
 
       <div class="qty-row">
         <div class="stepper">

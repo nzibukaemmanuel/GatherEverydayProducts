@@ -35,6 +35,10 @@
   color: var(--ink-soft);
   margin: 0 0 30px;
 }
+.payment-error {
+  color: var(--error);
+  margin: -18px 0 24px;
+}
 .payment-note {
   color: var(--ink-soft);
   margin: -18px 0 24px;
