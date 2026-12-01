@@ -145,6 +145,10 @@ const updateRwfPrice = db.prepare(
 );
 for (const price of initialRwfPrices) updateRwfPrice.run(price);
 
+if (!productColumns.some((column) => column.name === 'image_path')) {
+  db.exec('ALTER TABLE products ADD COLUMN image_path TEXT');
+}
+
 const orderColumns = db.prepare('PRAGMA table_info(orders)').all() as { name: string }[];
 if (!orderColumns.some((column) => column.name === 'guest_access_token_hash')) {
   db.exec('ALTER TABLE orders ADD COLUMN guest_access_token_hash TEXT');
