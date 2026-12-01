@@ -20,7 +20,14 @@ interface NavLink {
 @Component({
   selector: 'app-header',
   standalone: true,
-  imports: [IconComponent, SidebarMenuComponent, AccountMenuComponent, AsyncPipe, RouterLink, FormsModule],
+  imports: [
+    IconComponent,
+    SidebarMenuComponent,
+    AccountMenuComponent,
+    AsyncPipe,
+    RouterLink,
+    FormsModule,
+  ],
   templateUrl: './header.component.html',
   styleUrl: './header.component.css',
 })
@@ -39,6 +46,7 @@ export class HeaderComponent {
 
   readonly navLinks: NavLink[] = [
     { label: 'New arrivals', categorySlug: 'new-arrivals' },
+    { label: 'Fashion', categorySlug: 'fashion' },
     { label: 'Kitchen', categorySlug: 'kitchen' },
     { label: 'Living', categorySlug: 'living' },
     { label: 'Garden', categorySlug: 'garden' },
@@ -47,7 +55,9 @@ export class HeaderComponent {
 
   navPath(link: NavLink): string[] {
     if (!link.categorySlug) return [];
-    return link.categorySlug === 'new-arrivals' ? ['/new-arrivals'] : ['/category', link.categorySlug];
+    return link.categorySlug === 'new-arrivals'
+      ? ['/new-arrivals']
+      : ['/category', link.categorySlug];
   }
 
   toggleMobileNav(): void {

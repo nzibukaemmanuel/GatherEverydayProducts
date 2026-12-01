@@ -109,7 +109,9 @@ const initialRwfPrices = [
   { sku: 'GT-0119', price: 28000 },
   { sku: 'GT-0031', price: 65000 },
 ];
-const updateRwfPrice = db.prepare('UPDATE products SET price_rwf = @price WHERE sku = @sku AND price_rwf IS NULL');
+const updateRwfPrice = db.prepare(
+  'UPDATE products SET price_rwf = @price WHERE sku = @sku AND price_rwf IS NULL',
+);
 for (const price of initialRwfPrices) updateRwfPrice.run(price);
 
 const orderColumns = db.prepare('PRAGMA table_info(orders)').all() as { name: string }[];
@@ -136,10 +138,9 @@ if (categoryCount === 0) {
   for (const category of categories) insertCategory.run(category);
 
   const categoryIdBySlug = new Map(
-    (db.prepare('SELECT id, slug FROM categories').all() as { id: number; slug: string }[]).map((c) => [
-      c.slug,
-      c.id,
-    ]),
+    (db.prepare('SELECT id, slug FROM categories').all() as { id: number; slug: string }[]).map(
+      (c) => [c.slug, c.id],
+    ),
   );
 
   const insertProduct = db.prepare(`
@@ -150,7 +151,8 @@ if (categoryCount === 0) {
     {
       sku: 'GT-0142',
       name: 'Kessel Stoneware Mug',
-      description: 'A hand-glazed stoneware mug with a wide grip and a satisfying weight — built for everyday coffee, not the display shelf.',
+      description:
+        'A hand-glazed stoneware mug with a wide grip and a satisfying weight — built for everyday coffee, not the display shelf.',
       price: 24,
       priceRwf: 36000,
       icon: 'mug',
@@ -163,7 +165,8 @@ if (categoryCount === 0) {
     {
       sku: 'GT-0087',
       name: 'Terra Planter, Small',
-      description: 'A compact terracotta planter with a built-in drainage saucer, sized for windowsill herbs and small succulents.',
+      description:
+        'A compact terracotta planter with a built-in drainage saucer, sized for windowsill herbs and small succulents.',
       price: 38,
       priceRwf: 56000,
       icon: 'plant',
@@ -176,7 +179,8 @@ if (categoryCount === 0) {
     {
       sku: 'GT-0203',
       name: 'Wick Table Lamp',
-      description: 'A soft-glow table lamp with a fabric shade and a solid oak base — reading light that looks good switched off, too.',
+      description:
+        'A soft-glow table lamp with a fabric shade and a solid oak base — reading light that looks good switched off, too.',
       price: 96,
       priceRwf: 142000,
       icon: 'lamp',
@@ -189,7 +193,8 @@ if (categoryCount === 0) {
     {
       sku: 'GT-0056',
       name: 'Field Tote, Canvas',
-      description: 'A heavyweight canvas tote with reinforced straps and an interior pocket — built to carry groceries or a laptop equally well.',
+      description:
+        'A heavyweight canvas tote with reinforced straps and an interior pocket — built to carry groceries or a laptop equally well.',
       price: 52,
       priceRwf: 77000,
       icon: 'bag',
@@ -202,7 +207,8 @@ if (categoryCount === 0) {
     {
       sku: 'GT-0119',
       name: 'Ash Taper Candle Set',
-      description: 'A set of six unscented taper candles in a soft ash hue, hand-dipped for a slow, even burn.',
+      description:
+        'A set of six unscented taper candles in a soft ash hue, hand-dipped for a slow, even burn.',
       price: 19,
       priceRwf: 28000,
       icon: 'candle',
@@ -215,7 +221,8 @@ if (categoryCount === 0) {
     {
       sku: 'GT-0031',
       name: 'Hearth Serving Bowl',
-      description: 'A wide stoneware serving bowl with a matte glaze, sized for salads, sides, or fruit on the counter.',
+      description:
+        'A wide stoneware serving bowl with a matte glaze, sized for salads, sides, or fruit on the counter.',
       price: 44,
       priceRwf: 65000,
       icon: 'bowl',
@@ -228,3 +235,8 @@ if (categoryCount === 0) {
   ];
   for (const product of products) insertProduct.run(product);
 }
+
+db.prepare(
+  `INSERT OR IGNORE INTO categories (slug, name, icon, tint)
+   VALUES ('fashion', 'Fashion', 'bag', 'accent')`,
+).run();

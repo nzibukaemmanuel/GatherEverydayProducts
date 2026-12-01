@@ -2,6 +2,7 @@ import { MenuSection } from '../models/catalog.models';
 
 export const MENU_SECTIONS: MenuSection[] = [
   { name: 'New arrivals', icon: 'plant', categorySlug: 'new-arrivals' },
+  { name: 'Fashion', icon: 'bag', categorySlug: 'fashion' },
   {
     name: 'Kitchen',
     icon: 'bowl',
