@@ -28,7 +28,11 @@ export class ProductsService {
     return this.http.get<Product>(`${environment.apiUrl}/products/${sku}`);
   }
 
-  listCategories(): Observable<Category[]> {
+  create(data: FormData): Observable<Product> {
+    return this.http.post<Product>(`${environment.apiUrl}/products`, data);
+  }
+
+  listCategories():Observable<Category[]> {
     return this.http.get<Category[]>(`${environment.apiUrl}/categories`);
   }
 }

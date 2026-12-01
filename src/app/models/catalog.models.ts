@@ -27,6 +27,8 @@ export interface Product {
   badge?: string;
   /** rating shown as 0–3 filled dots, matching the design's simplified rating device */
   rating: number;
+  /** Uploaded photo path (served by the API); products without one fall back to the icon. */
+  imageUrl?: string | null;
   /** category slug, present on products returned by the API */
   category?: string;
 }
