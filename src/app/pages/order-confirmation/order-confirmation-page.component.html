@@ -8,8 +8,21 @@
     <span class="check-badge">
       <app-icon name="check-circle" [size]="28"></app-icon>
     </span>
-    <h1>Thank you — order confirmed</h1>
+    <h1>
+      @if (order.status === 'paid') {
+        Thank you — order confirmed
+      } @else if (order.status === 'cancelled') {
+        This order was cancelled
+      } @else {
+        Order received — payment pending
+      }
+    </h1>
     <p class="order-number">Order #{{ order.id }}</p>
+    @if (order.status === 'pending') {
+      <p class="payment-note">
+        No payment has been taken. Payment processing is not connected yet.
+      </p>
+    }
 
     <div class="panel">
       <div class="lines">

@@ -53,7 +53,8 @@ db.exec(`
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     user_id INTEGER REFERENCES users(id),
     guest_email TEXT,
-    status TEXT NOT NULL DEFAULT 'paid' CHECK (status IN ('pending','paid','cancelled')),
+    guest_access_token_hash TEXT,
+    status TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending','paid','cancelled')),
     subtotal REAL NOT NULL,
     shipping_fee REAL NOT NULL DEFAULT 0,
     total REAL NOT NULL,
@@ -75,6 +76,11 @@ db.exec(`
     qty INTEGER NOT NULL CHECK (qty > 0)
   );
 `);
+
+const orderColumns = db.prepare('PRAGMA table_info(orders)').all() as { name: string }[];
+if (!orderColumns.some((column) => column.name === 'guest_access_token_hash')) {
+  db.exec('ALTER TABLE orders ADD COLUMN guest_access_token_hash TEXT');
+}
 
 const categoryCount = (db.prepare('SELECT COUNT(*) AS n FROM categories').get() as { n: number }).n;
 

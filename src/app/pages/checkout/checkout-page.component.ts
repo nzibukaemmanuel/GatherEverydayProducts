@@ -32,12 +32,6 @@ export class CheckoutPageComponent {
     country: ['', Validators.required],
   });
 
-  paymentForm = this.fb.group({
-    cardNumber: ['', [Validators.required, Validators.pattern(/^\d{13,19}$/)]],
-    expiry: ['', [Validators.required, Validators.pattern(/^(0[1-9]|1[0-2])\/\d{2}$/)]],
-    cvc: ['', [Validators.required, Validators.pattern(/^\d{3,4}$/)]],
-  });
-
   constructor(
     private readonly fb: FormBuilder,
     private readonly cartService: CartService,
@@ -68,9 +62,8 @@ export class CheckoutPageComponent {
   }
 
   submit(): void {
-    if (this.shippingForm.invalid || this.paymentForm.invalid || this.items.length === 0) {
+    if (this.shippingForm.invalid || this.items.length === 0) {
       this.shippingForm.markAllAsTouched();
-      this.paymentForm.markAllAsTouched();
       return;
     }
 
@@ -80,30 +73,27 @@ export class CheckoutPageComponent {
     const shipping = this.shippingForm.value;
     const isGuest = !this.authService.token;
 
-    // Payment is mocked for this demo — simulate processing latency before "charging."
-    setTimeout(() => {
-      this.ordersService
-        .create({
-          items: this.items.map((item) => ({ sku: item.sku, qty: item.qty })),
-          shipping: {
-            name: shipping.name!,
-            address: shipping.address!,
-            city: shipping.city!,
-            postal: shipping.postal!,
-            country: shipping.country!,
-          },
-          ...(isGuest ? { guestEmail: shipping.email! } : {}),
-        })
-        .subscribe({
-          next: (order) => {
-            this.cartService.clear();
-            this.router.navigate(['/order-confirmation', order.id]);
-          },
-          error: (err) => {
-            this.submitting = false;
-            this.errorMessage = err.error?.message || 'Something went wrong placing your order.';
-          },
-        });
-    }, 900);
+    this.ordersService
+      .create({
+        items: this.items.map((item) => ({ sku: item.sku, qty: item.qty })),
+        shipping: {
+          name: shipping.name!,
+          address: shipping.address!,
+          city: shipping.city!,
+          postal: shipping.postal!,
+          country: shipping.country!,
+        },
+        ...(isGuest ? { guestEmail: shipping.email! } : {}),
+      })
+      .subscribe({
+        next: (order) => {
+          this.cartService.clear();
+          this.router.navigate(['/order-confirmation', order.id]);
+        },
+        error: (err) => {
+          this.submitting = false;
+          this.errorMessage = err.error?.message || 'Something went wrong placing your order.';
+        },
+      });
   }
 }

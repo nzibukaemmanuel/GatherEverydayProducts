@@ -12,7 +12,7 @@
       <div class="panel">
         <h2>Shipping details</h2>
 
-        @if (!(currentUser$ | async)) {
+        @if ((currentUser$ | async) === null) {
           <div class="field">
             <label for="email">Email</label>
             <input id="email" type="email" formControlName="email" placeholder="you@example.com" />
@@ -43,23 +43,12 @@
         </div>
       </div>
 
-      <div class="panel" [formGroup]="paymentForm">
+      <div class="panel">
         <h2>Payment</h2>
-        <p class="note">Demo checkout — no real card is charged.</p>
-        <div class="field">
-          <label for="cardNumber">Card number</label>
-          <input id="cardNumber" formControlName="cardNumber" placeholder="4242424242424242" inputmode="numeric" />
-        </div>
-        <div class="field-row">
-          <div class="field">
-            <label for="expiry">Expiry (MM/YY)</label>
-            <input id="expiry" formControlName="expiry" placeholder="12/28" />
-          </div>
-          <div class="field">
-            <label for="cvc">CVC</label>
-            <input id="cvc" formControlName="cvc" placeholder="123" inputmode="numeric" />
-          </div>
-        </div>
+        <p class="note">
+          Payments are not connected yet. This creates a pending order; no card details are collected
+          and no payment is taken.
+        </p>
       </div>
 
       @if (errorMessage) {
@@ -67,7 +56,7 @@
       }
 
       <button type="submit" class="btn btn-primary btn-block" [disabled]="submitting">
-        {{ submitting ? 'Placing order…' : 'Place order — $' + total }}
+        {{ submitting ? 'Placing order…' : 'Place pending order — $' + total }}
       </button>
     </form>
 
