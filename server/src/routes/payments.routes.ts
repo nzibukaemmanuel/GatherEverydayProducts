@@ -15,6 +15,7 @@ interface PaymentAttempt {
   currency: 'USD' | 'RWF';
   amount: number;
   status: 'pending' | 'successful' | 'failed';
+  provider_transaction_id: string | null;
 }
 
 interface FlutterwaveTransaction {
@@ -38,7 +39,9 @@ function requireSecretKey(): string {
 function safeEqual(left: string, right: string): boolean {
   const leftBuffer = Buffer.from(left);
   const rightBuffer = Buffer.from(right);
-  return leftBuffer.length === rightBuffer.length && crypto.timingSafeEqual(leftBuffer, rightBuffer);
+  return (
+    leftBuffer.length === rightBuffer.length && crypto.timingSafeEqual(leftBuffer, rightBuffer)
+  );
 }
 
 function appUrl(): string {
@@ -58,7 +61,11 @@ function appUrl(): string {
   return url.origin;
 }
 
-async function callFlutterwave(path: string, method: 'GET' | 'POST', body?: unknown): Promise<unknown> {
+async function callFlutterwave(
+  path: string,
+  method: 'GET' | 'POST',
+  body?: unknown,
+): Promise<unknown> {
   const response = await fetch(`https://api.flutterwave.com/v3${path}`, {
     method,
     headers: {
@@ -89,7 +96,7 @@ async function callFlutterwave(path: string, method: 'GET' | 'POST', body?: unkn
 function getAttempt(reference: string): PaymentAttempt | undefined {
   return db
     .prepare(
-      `SELECT id, order_id, reference, checkout_url, currency, amount, status
+      `SELECT id, order_id, reference, checkout_url, currency, amount, status, provider_transaction_id
        FROM payment_attempts WHERE reference = ? AND provider = 'flutterwave'`,
     )
     .get(reference) as PaymentAttempt | undefined;
@@ -126,41 +133,72 @@ function applyVerifiedTransaction(
   attempt: PaymentAttempt,
   transaction: FlutterwaveTransaction,
 ): 'pending' | 'successful' | 'failed' {
+  const providerTransactionId = String(transaction.id);
   if (transaction.tx_ref !== attempt.reference) {
     throw new ApiError(400, 'The payment reference does not match this order.');
   }
 
-  if (transaction.status === 'successful') {
-    if (
-      transaction.currency !== attempt.currency ||
-      Number(transaction.amount) !== attempt.amount
-    ) {
-      throw new ApiError(400, 'The payment amount or currency does not match this order.');
+  return db.transaction(() => {
+    const currentAttempt = getAttempt(attempt.reference);
+    if (!currentAttempt) throw new ApiError(404, 'Payment attempt not found.');
+
+    if (currentAttempt.status !== 'pending') {
+      if (
+        currentAttempt.status === 'successful' &&
+        currentAttempt.provider_transaction_id === providerTransactionId
+      ) {
+        return 'successful';
+      }
+      return currentAttempt.status;
     }
 
-    db.transaction(() => {
+    const order = findOrderAccessRecord(currentAttempt.order_id);
+    if (!order) throw new ApiError(404, 'Order not found.');
+    if (order.currency !== currentAttempt.currency || order.total !== currentAttempt.amount) {
+      throw new ApiError(409, 'The order amount or currency no longer matches the payment.');
+    }
+    if (transaction.currency !== order.currency || Number(transaction.amount) !== order.total) {
+      throw new ApiError(400, 'The verified payment amount or currency does not match this order.');
+    }
+
+    if (transaction.status === 'successful') {
+      if (order.status !== 'pending') return currentAttempt.status;
+
+      const attemptUpdate = db
+        .prepare(
+          `UPDATE payment_attempts
+           SET status = 'successful', provider_transaction_id = ?, updated_at = datetime('now')
+           WHERE id = ? AND status = 'pending'`,
+        )
+        .run(providerTransactionId, currentAttempt.id);
+      if (attemptUpdate.changes !== 1) {
+        const latestAttempt = getAttempt(attempt.reference);
+        return latestAttempt?.status ?? 'pending';
+      }
+
+      const orderUpdate = db
+        .prepare(
+          `UPDATE orders SET status = 'paid'
+           WHERE id = ? AND status = 'pending' AND currency = ? AND total = ?`,
+        )
+        .run(order.id, order.currency, order.total);
+      if (orderUpdate.changes !== 1) {
+        throw new ApiError(409, 'The order changed before the payment could be confirmed.');
+      }
+      return 'successful';
+    }
+
+    if (transaction.status === 'failed') {
       db.prepare(
         `UPDATE payment_attempts
-         SET status = 'successful', provider_transaction_id = ?, updated_at = datetime('now')
+         SET status = 'failed', provider_transaction_id = ?, updated_at = datetime('now')
          WHERE id = ? AND status = 'pending'`,
-      ).run(String(transaction.id), attempt.id);
-      db.prepare("UPDATE orders SET status = 'paid' WHERE id = ? AND status = 'pending'").run(
-        attempt.order_id,
-      );
-    })();
-    return 'successful';
-  }
+      ).run(providerTransactionId, currentAttempt.id);
+      return 'failed';
+    }
 
-  if (transaction.status === 'failed') {
-    db.prepare(
-      `UPDATE payment_attempts
-       SET status = 'failed', provider_transaction_id = ?, updated_at = datetime('now')
-       WHERE id = ? AND status = 'pending'`,
-    ).run(String(transaction.id), attempt.id);
-    return 'failed';
-  }
-
-  return 'pending';
+    return 'pending';
+  })();
 }
 
 paymentsRouter.post('/orders/:id/checkout', optionalAuth, async (req, res) => {
@@ -178,7 +216,7 @@ paymentsRouter.post('/orders/:id/checkout', optionalAuth, async (req, res) => {
 
   const existingAttempt = db
     .prepare(
-      `SELECT id, order_id, reference, checkout_url, currency, amount, status
+      `SELECT id, order_id, reference, checkout_url, currency, amount, status, provider_transaction_id
        FROM payment_attempts
        WHERE order_id = ? AND provider = 'flutterwave' AND status = 'pending'
        ORDER BY id DESC LIMIT 1`,
@@ -225,11 +263,9 @@ paymentsRouter.post('/orders/:id/checkout', optionalAuth, async (req, res) => {
       throw new ApiError(502, 'Flutterwave did not return a checkout link.');
     }
 
-    db.prepare('UPDATE payment_attempts SET checkout_url = ?, updated_at = datetime(?) WHERE id = ?').run(
-      payload.data.link,
-      new Date().toISOString(),
-      Number(attempt.lastInsertRowid),
-    );
+    db.prepare(
+      'UPDATE payment_attempts SET checkout_url = ?, updated_at = datetime(?) WHERE id = ?',
+    ).run(payload.data.link, new Date().toISOString(), Number(attempt.lastInsertRowid));
     res.status(201).json({ checkoutUrl: payload.data.link });
   } catch (error) {
     db.prepare(
@@ -265,7 +301,18 @@ paymentsRouter.post('/flutterwave/verify', optionalAuth, async (req, res) => {
   let paymentStatus: 'pending' | 'successful' | 'failed' = attempt.status;
   if (attempt.status === 'pending' && transactionId !== null && transactionId !== undefined) {
     const transaction = await verifyProviderTransaction(String(transactionId));
-    paymentStatus = applyVerifiedTransaction(attempt, transaction);
+    if (transaction.tx_ref !== attempt.reference) {
+      throw new ApiError(400, 'The payment reference does not match this order.');
+    }
+    if (
+      transaction.currency !== attempt.currency ||
+      Number(transaction.amount) !== attempt.amount
+    ) {
+      throw new ApiError(400, 'The verified payment amount or currency does not match this order.');
+    }
+    if (transaction.status === 'successful' || transaction.status === 'failed') {
+      paymentStatus = transaction.status;
+    }
   }
 
   const updatedOrder = findOrderAccessRecord(attempt.order_id);
@@ -307,6 +354,9 @@ paymentsRouter.post('/flutterwave/webhook', async (req, res) => {
   const attempt = getAttempt(data.tx_ref);
   if (attempt?.status === 'pending') {
     const transaction = await verifyProviderTransaction(String(data.id));
+    if (String(transaction.id) !== String(data.id)) {
+      throw new ApiError(400, 'The verified transaction id does not match the webhook event.');
+    }
     applyVerifiedTransaction(attempt, transaction);
   }
   res.sendStatus(200);

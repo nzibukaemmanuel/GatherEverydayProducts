@@ -24,6 +24,8 @@
       <p class="payment-note">
         @if (paymentStatus === 'failed') {
           Your order is still pending. Please retry payment to complete it.
+        } @else if (paymentStatus === 'successful') {
+          Payment was received and is awaiting secure confirmation. Please do not retry yet.
         } @else {
           Payment has not yet been confirmed for this order.
         }
@@ -68,8 +70,13 @@
       </p>
     </div>
 
-    @if (order.status === 'pending') {
-      <button class="btn btn-primary" type="button" [disabled]="retryingPayment" (click)="retryPayment()">
+    @if (order.status === 'pending' && paymentStatus !== 'successful') {
+      <button
+        class="btn btn-primary"
+        type="button"
+        [disabled]="retryingPayment"
+        (click)="retryPayment()"
+      >
         {{ retryingPayment ? 'Opening checkout…' : 'Retry payment' }}
       </button>
     }
