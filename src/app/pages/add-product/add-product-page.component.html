@@ -1,0 +1,80 @@
+<section class="add-product wrap">
+  <form [formGroup]="form" (ngSubmit)="submit()" novalidate>
+    <h1>Add a product</h1>
+
+    <div class="panel">
+      <h2>Details</h2>
+      <div class="field">
+        <label for="name">Name</label>
+        <input id="name" formControlName="name" maxlength="120" />
+      </div>
+      <div class="field">
+        <label for="description">Description</label>
+        <textarea id="description" formControlName="description" rows="4" maxlength="2000"></textarea>
+      </div>
+      <div class="field-row">
+        <div class="field">
+          <label for="category">Category</label>
+          <select id="category" formControlName="category">
+            <option value="" disabled>Choose a category</option>
+            @for (category of categories; track category.slug) {
+              <option [value]="category.slug">{{ category.name }}</option>
+            }
+          </select>
+        </div>
+        <div class="field">
+          <label for="badge">Badge (optional)</label>
+          <input id="badge" formControlName="badge" maxlength="20" placeholder="New" />
+        </div>
+      </div>
+    </div>
+
+    <div class="panel">
+      <h2>Pricing</h2>
+      <div class="field-row">
+        <div class="field">
+          <label for="price">Price (USD)</label>
+          <input id="price" type="number" step="0.01" min="0.01" formControlName="price" />
+        </div>
+        <div class="field">
+          <label for="priceRwf">Price (RWF)</label>
+          <input id="priceRwf" type="number" step="1" min="1" formControlName="priceRwf" />
+        </div>
+      </div>
+      <label class="check">
+        <input type="checkbox" formControlName="featured" /> Feature on the home page
+      </label>
+    </div>
+
+    <div class="panel">
+      <h2>Photo</h2>
+      <input
+        id="image"
+        type="file"
+        accept="image/jpeg,image/png,image/webp"
+        (change)="onImageChange($event)"
+      />
+      <p class="note">JPG, PNG or WebP, up to 3 MB.</p>
+      @if (previewUrl) {
+        <img class="preview" [src]="previewUrl" alt="Selected product photo preview" />
+      }
+      @if (imageError) {
+        <p class="error-banner" role="alert">{{ imageError }}</p>
+      }
+    </div>
+
+    @if (form.touched && form.invalid) {
+      <p class="error-banner" role="alert">Please fill in every required field.</p>
+    }
+    @if (errorMessage) {
+      <p class="error-banner" role="alert">{{ errorMessage }}</p>
+    }
+
+    <div class="actions">
+      <button type="submit" class="btn btn-primary" [disabled]="submitting">
+        {{ submitting ? 'Uploading…' : 'Add product' }}
+      </button>
+      <a class="btn btn-ghost" routerLink="/products">Cancel</a>
+    </div>
+  </form>
+</section>
