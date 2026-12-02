@@ -1,6 +1,6 @@
 <section class="add-product wrap">
   <form [formGroup]="form" (ngSubmit)="submit()" novalidate>
-    <h1>Add a product</h1>
+    <h1>{{ editingSku ? 'Edit product' : 'Add a product' }}</h1>
 
     <div class="panel">
       <h2>Details</h2>
@@ -41,6 +41,10 @@
           <input id="priceRwf" type="number" step="1" min="1" formControlName="priceRwf" />
         </div>
       </div>
+      <div class="field">
+        <label for="stock">Stock (units available)</label>
+        <input id="stock" type="number" step="1" min="0" formControlName="stock" />
+      </div>
       <label class="check">
         <input type="checkbox" formControlName="featured" /> Feature on the home page
       </label>
@@ -54,7 +58,12 @@
         accept="image/jpeg,image/png,image/webp"
         (change)="onImageChange($event)"
       />
-      <p class="note">JPG, PNG or WebP, up to 3 MB.</p>
+      <p class="note">
+        JPG, PNG or WebP, up to 3 MB.{{ editingSku ? ' Leave empty to keep the current photo.' : '' }}
+      </p>
+      @if (editingSku && currentImageUrl && !previewUrl) {
+        <img class="preview" [src]="currentImageUrl" alt="Current product photo" />
+      }
       @if (previewUrl) {
         <img class="preview" [src]="previewUrl" alt="Selected product photo preview" />
       }
@@ -72,9 +81,9 @@
 
     <div class="actions">
       <button type="submit" class="btn btn-primary" [disabled]="submitting">
-        {{ submitting ? 'Uploading…' : 'Add product' }}
+        {{ submitting ? 'Saving…' : editingSku ? 'Save changes' : 'Add product' }}
       </button>
-      <a class="btn btn-ghost" routerLink="/products">Cancel</a>
+      <a class="btn btn-ghost" routerLink="/admin/products">Cancel</a>
     </div>
   </form>
 </section>

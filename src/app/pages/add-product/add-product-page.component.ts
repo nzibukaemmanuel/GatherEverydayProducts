@@ -1,6 +1,6 @@
 import { Component, inject, OnDestroy, OnInit } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
-import { Router, RouterLink } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { ProductsService } from '../../core/products.service';
 import { Category } from '../../models/catalog.models';
 
@@ -17,6 +17,11 @@ export class AddProductPageComponent implements OnInit, OnDestroy {
   private readonly fb = inject(FormBuilder);
   private readonly productsService = inject(ProductsService);
   private readonly router = inject(Router);
+  private readonly route = inject(ActivatedRoute);
+
+  /** Set when editing an existing product; null when adding a new one. */
+  editingSku: string | null = this.route.snapshot.paramMap.get('sku');
+  currentImageUrl: string | null = null;
 
   categories: Category[] = [];
   submitting = false;
@@ -32,11 +37,30 @@ export class AddProductPageComponent implements OnInit, OnDestroy {
     price: [null as number | null, [Validators.required, Validators.min(0.01)]],
     priceRwf: [null as number | null, [Validators.required, Validators.min(1)]],
     badge: ['', Validators.maxLength(20)],
+    stock: [0, [Validators.required, Validators.min(0), Validators.pattern(/^\d+$/)]],
     featured: [false],
   });
 
   ngOnInit(): void {
     this.productsService.listCategories().subscribe((categories) => (this.categories = categories));
+    if (this.editingSku) {
+      this.productsService.getBySku(this.editingSku).subscribe({
+        next: (product) => {
+          this.currentImageUrl = product.imageUrl ?? null;
+          this.form.patchValue({
+            name: product.name,
+            description: product.description ?? '',
+            category: product.category ?? '',
+            price: product.price,
+            priceRwf: product.priceRwf,
+            badge: product.badge ?? '',
+            stock: product.stock ?? 0,
+            featured: !!(product as { featured?: number }).featured,
+          });
+        },
+        error: () => (this.errorMessage = 'Could not load that product.'),
+      });
+    }
   }
 
   ngOnDestroy(): void {
@@ -66,9 +90,10 @@ export class AddProductPageComponent implements OnInit, OnDestroy {
   }
 
   submit(): void {
-    if (this.form.invalid || !this.imageFile) {
+    const needsImage = !this.editingSku;
+    if (this.form.invalid || (needsImage && !this.imageFile)) {
       this.form.markAllAsTouched();
-      if (!this.imageFile && !this.imageError) this.imageError = 'Add a product photo.';
+      if (needsImage && !this.imageFile && !this.imageError) this.imageError = 'Add a product photo.';
       return;
     }
 
@@ -80,12 +105,16 @@ export class AddProductPageComponent implements OnInit, OnDestroy {
     data.append('price', String(value.price));
     data.append('priceRwf', String(value.priceRwf));
     data.append('badge', value.badge);
+    data.append('stock', String(value.stock));
     data.append('featured', String(value.featured));
-    data.append('image', this.imageFile);
+    if (this.imageFile) data.append('image', this.imageFile);
 
     this.submitting = true;
     this.errorMessage = null;
-    this.productsService.create(data).subscribe({
+    const request = this.editingSku
+      ? this.productsService.update(this.editingSku, data)
+      : this.productsService.create(data);
+    request.subscribe({
       next: (product) => {
         void this.router.navigate(['/product', product.sku]);
       },
