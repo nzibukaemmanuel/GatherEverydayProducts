@@ -1,27 +1,41 @@
 # Render Blueprint: New + > Blueprint, then fill in the variables marked "sync: false".
-# SQLite needs a persistent disk, which Render only offers on paid plans, and a disk
-# means a single instance (no horizontal scaling).
+# Postgres is created for you and DATABASE_URL is wired automatically. Product photos need an
+# S3-compatible bucket (AWS S3, Cloudflare R2, Backblaze B2...), which you create yourself.
+databases:
+  - name: gather-db
+    databaseName: gather
+    user: gather
+    plan: basic-256mb
+
 services:
   - type: web
     name: gather
     runtime: docker
     plan: starter
     healthCheckPath: /api/health
-    disk:
-      name: gather-data
-      mountPath: /data
-      sizeGB: 1
     envVars:
+      - key: DATABASE_URL
+        fromDatabase:
+          name: gather-db
+          property: connectionString
       - key: JWT_SECRET
         generateValue: true
-      - key: DATA_DIR
-        value: /data
-      - key: UPLOAD_DIR
-        value: /data/uploads
       - key: APP_URL
         sync: false # e.g. https://gather.onrender.com
       - key: ADMIN_EMAILS
         sync: false
+      - key: S3_BUCKET
+        sync: false
+      - key: S3_REGION
+        sync: false
+      - key: S3_ENDPOINT
+        sync: false # leave empty for AWS S3; set for R2, B2, MinIO...
+      - key: S3_ACCESS_KEY_ID
+        sync: false
+      - key: S3_SECRET_ACCESS_KEY
+        sync: false
+      - key: S3_PUBLIC_URL
+        sync: false # public base URL of the bucket or its CDN
       - key: SMTP_HOST
         sync: false
       - key: SMTP_PORT
