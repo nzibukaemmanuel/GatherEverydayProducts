@@ -127,11 +127,11 @@ ordersRouter.get('/:id', optionalAuth, (req, res) => {
   res.json(safeOrder);
 });
 
-function loadOrder(orderId: number) {
+export function loadOrder(orderId: number) {
   const order = db
     .prepare(
       `SELECT id, user_id, guest_email, guest_access_token_hash, currency, status, subtotal, shipping_fee, total,
-        shipping_name, shipping_address, shipping_city, shipping_postal, shipping_country, created_at,
+        shipping_name, shipping_address, shipping_city, shipping_postal, shipping_country, created_at, fulfillment_status, shipped_at, tracking_note,
         (SELECT status FROM payment_attempts WHERE order_id = orders.id ORDER BY id DESC LIMIT 1) AS payment_status
        FROM orders WHERE id = ?`,
     )
@@ -152,6 +152,9 @@ function loadOrder(orderId: number) {
         shipping_postal: string;
         shipping_country: string;
         created_at: string;
+        fulfillment_status: 'processing' | 'shipped' | 'delivered';
+        shipped_at: string | null;
+        tracking_note: string | null;
         payment_status: 'pending' | 'successful' | 'failed' | null;
       }
     | undefined;
