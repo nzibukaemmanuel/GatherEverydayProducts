@@ -9,7 +9,7 @@ export const productsRouter = Router();
 
 const PRODUCT_COLUMNS = `
   p.sku, p.name, p.description, p.price, p.price_rwf AS priceRwf, p.icon, p.tint, p.badge, p.rating,
-  p.featured, p.image_path AS imageUrl, c.slug AS category
+  p.featured, p.stock, p.image_path AS imageUrl, c.slug AS category
 `;
 
 productsRouter.get('/', (req, res) => {
