@@ -327,6 +327,18 @@ describe('API', () => {
     });
   });
 
+  it('lets only admins create categories and rejects duplicates', async () => {
+    const anon = await call('POST', '/api/categories', { body: { name: 'Toys' } });
+    assert.equal(anon.status, 401);
+    const created = await call('POST', '/api/categories', { token: boss, body: { name: 'Toys & Games' } });
+    assert.equal(created.status, 201);
+    assert.equal(created.body.slug, 'toys-games');
+    const duplicate = await call('POST', '/api/categories', { token: boss, body: { name: 'toys & games' } });
+    assert.equal(duplicate.status, 409);
+    const tooShort = await call('POST', '/api/categories', { token: boss, body: { name: 'x' } });
+    assert.equal(tooShort.status, 400);
+  });
+
   it('applies migrations only once', async () => {
     await dbModule.migrate();
     const rows = await dbModule.db.all('SELECT id FROM schema_migrations');

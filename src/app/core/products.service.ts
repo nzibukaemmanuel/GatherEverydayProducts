@@ -42,6 +42,10 @@ export class ProductsService {
     return this.http.delete<void>(`${environment.apiUrl}/products/${sku}`);
   }
 
+  createCategory(name: string): Observable<Category> {
+    return this.http.post<Category>(`${environment.apiUrl}/categories`, { name });
+  }
+
   listCategories():Observable<Category[]> {
     return this.http.get<Category[]>(`${environment.apiUrl}/categories`);
   }

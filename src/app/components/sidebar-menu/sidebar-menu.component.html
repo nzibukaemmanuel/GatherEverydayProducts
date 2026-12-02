@@ -12,7 +12,7 @@
     <nav class="sidebar-list">
       @for (section of sections; track section.name) {
         <div class="sidebar-item" [class.is-open]="isExpanded(section.name)">
-          @if (section.categorySlug && !section.links?.length) {
+          @if ((section.categorySlug || section.path) && !section.links?.length) {
             <a class="sidebar-row" [routerLink]="categoryPath(section)" (click)="close()">
               <span class="sidebar-row-label">
                 <app-icon [name]="section.icon" [size]="18"></app-icon>
@@ -51,5 +51,14 @@
         </div>
       }
     </nav>
+
+    @if ((authService.currentUser$ | async)?.isAdmin) {
+      <div class="sidebar-admin">
+        <a class="sidebar-admin-btn" routerLink="/admin/products/new" (click)="close()">
+          <app-icon name="plus" [size]="16"></app-icon>
+          <span>Add product or category</span>
+        </a>
+      </div>
+    }
   </aside>
 }

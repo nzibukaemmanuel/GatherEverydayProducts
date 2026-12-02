@@ -14,6 +14,8 @@ export interface MenuSection {
   links?: string[];
   /** Category slug this section routes to; omit if there's no backing category yet. */
   categorySlug?: string;
+  /** Router path for sections that aren't a category, e.g. ['/sale']. */
+  path?: string[];
 }
 
 export interface Product {

@@ -2,7 +2,12 @@ import { MenuSection } from '../models/catalog.models';
 
 export const MENU_SECTIONS: MenuSection[] = [
   { name: 'New arrivals', icon: 'plant', categorySlug: 'new-arrivals' },
-  { name: 'Fashion', icon: 'bag', categorySlug: 'fashion' },
+  {
+    name: 'Fashion',
+    icon: 'bag',
+    categorySlug: 'fashion',
+    links: ['Clothing', 'Shoes', 'Bags', 'Accessories'],
+  },
   {
     name: 'Kitchen',
     icon: 'bowl',
@@ -54,6 +59,6 @@ export const MENU_SECTIONS: MenuSection[] = [
     links: ['Kids decor', 'Pet beds', 'Toy storage'],
   },
   { name: 'Journal', icon: 'mug' },
-  { name: 'Sale', icon: 'plus' },
+  { name: 'Sale', icon: 'plus', path: ['/sale'] },
   { name: 'Gift cards', icon: 'mail' },
 ];

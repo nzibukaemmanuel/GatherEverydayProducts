@@ -36,7 +36,7 @@ export class ProductListPageComponent implements OnInit {
             return this.productsService.list({ subcategory });
           }
           if (data['badge']) {
-            this.heading = 'New arrivals';
+            this.heading = data['heading'] ?? 'New arrivals';
             return this.productsService.list({ badge: data['badge'] });
           }
           this.heading = 'All products';

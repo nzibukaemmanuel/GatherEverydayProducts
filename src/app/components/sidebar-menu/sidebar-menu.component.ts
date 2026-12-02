@@ -1,12 +1,14 @@
-import { Component, EventEmitter, Input, Output } from '@angular/core';
+import { AsyncPipe } from '@angular/common';
+import { Component, EventEmitter, inject, Input, Output } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { IconComponent } from '../icon/icon.component';
 import { MENU_SECTIONS } from '../../data/menu.data';
 import { MenuSection } from '../../models/catalog.models';
+import { AuthService } from '../../core/auth.service';
 
 @Component({
     selector: 'app-sidebar-menu',
-    imports: [IconComponent, RouterLink],
+    imports: [IconComponent, RouterLink, AsyncPipe],
     templateUrl: './sidebar-menu.component.html',
     styleUrl: './sidebar-menu.component.css'
 })
@@ -15,6 +17,7 @@ export class SidebarMenuComponent {
   @Output() closed = new EventEmitter<void>();
 
   readonly sections = MENU_SECTIONS;
+  readonly authService = inject(AuthService);
   private readonly expanded = new Set<string>();
 
   isExpanded(name: string): boolean {
@@ -22,6 +25,7 @@ export class SidebarMenuComponent {
   }
 
   categoryPath(section: MenuSection): string[] {
+    if (section.path) return section.path;
     if (!section.categorySlug) return [];
     return section.categorySlug === 'new-arrivals' ? ['/new-arrivals'] : ['/category', section.categorySlug];
   }

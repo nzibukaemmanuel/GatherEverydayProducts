@@ -28,6 +28,7 @@ export const routes: Routes = [
   { path: 'category/:slug', component: ProductListPageComponent },
   { path: 'products', component: ProductListPageComponent },
   { path: 'new-arrivals', component: ProductListPageComponent, data: { badge: 'New' } },
+  { path: 'sale', component: ProductListPageComponent, data: { badge: 'Sale', heading: 'Sale' } },
   { path: 'product/:sku', component: ProductDetailPageComponent },
   { path: 'search', component: SearchPageComponent },
   { path: 'track-order', component: TrackOrderPageComponent },

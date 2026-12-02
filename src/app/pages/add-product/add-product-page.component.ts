@@ -25,6 +25,10 @@ export class AddProductPageComponent implements OnInit, OnDestroy {
   currentImageUrl: string | null = null;
 
   categories: Category[] = [];
+  addingCategory = false;
+  newCategoryName = '';
+  categoryError: string | null = null;
+  creatingCategory = false;
   /** Every sub-section name from the site menu, offered as suggestions. */
   readonly subcategoryOptions = MENU_SECTIONS.flatMap((section) => section.links ?? []);
   submitting = false;
@@ -66,6 +70,29 @@ export class AddProductPageComponent implements OnInit, OnDestroy {
         error: () => (this.errorMessage = 'Could not load that product.'),
       });
     }
+  }
+
+  createCategory(): void {
+    const name = this.newCategoryName.trim();
+    if (name.length < 2) {
+      this.categoryError = 'Enter a category name.';
+      return;
+    }
+    this.creatingCategory = true;
+    this.categoryError = null;
+    this.productsService.createCategory(name).subscribe({
+      next: (category) => {
+        this.categories = [...this.categories, category].sort((a, b) => a.name.localeCompare(b.name));
+        this.form.patchValue({ category: category.slug });
+        this.newCategoryName = '';
+        this.addingCategory = false;
+        this.creatingCategory = false;
+      },
+      error: (error: { error?: { error?: string; message?: string } }) => {
+        this.categoryError = error.error?.error ?? error.error?.message ?? 'Could not create the category.';
+        this.creatingCategory = false;
+      },
+    });
   }
 
   ngOnDestroy(): void {
