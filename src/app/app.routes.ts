@@ -11,10 +11,15 @@ import { adminGuard } from './core/admin.guard';
 import { authGuard } from './core/auth.guard';
 import { AccountSettingsPageComponent } from './pages/account-settings/account-settings-page.component';
 import { TrackOrderPageComponent } from './pages/track-order/track-order-page.component';
+import { AdminOrdersPageComponent } from './pages/admin-orders/admin-orders-page.component';
+import { AdminProductsPageComponent } from './pages/admin-products/admin-products-page.component';
 import { MyOrdersPageComponent } from './pages/my-orders/my-orders-page.component';
 
 export const routes: Routes = [
   { path: 'admin/products/new', component: AddProductPageComponent, canActivate: [adminGuard] },
+  { path: 'admin/products/:sku/edit', component: AddProductPageComponent, canActivate: [adminGuard] },
+  { path: 'admin/products', component: AdminProductsPageComponent, canActivate: [adminGuard] },
+  { path: 'admin/orders', component: AdminOrdersPageComponent, canActivate: [adminGuard] },
   { path: 'account/orders', component: MyOrdersPageComponent, canActivate: [authGuard] },
   { path: 'account/settings', component: AccountSettingsPageComponent, canActivate: [authGuard] },
   { path: '', component: HomePageComponent },
