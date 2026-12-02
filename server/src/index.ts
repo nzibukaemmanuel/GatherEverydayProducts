@@ -6,6 +6,8 @@ import path from 'path';
 import './db';
 import { adminRouter } from './routes/admin.routes';
 import { authRouter } from './routes/auth.routes';
+import { contactRouter } from './routes/contact.routes';
+import { newsletterRouter } from './routes/newsletter.routes';
 import { categoriesRouter } from './routes/categories.routes';
 import { ordersRouter } from './routes/orders.routes';
 import { paymentsRouter } from './routes/payments.routes';
@@ -29,6 +31,8 @@ app.use('/api/auth', authRouter);
 app.use('/api/orders', ordersRouter);
 app.use('/api/payments', paymentsRouter);
 app.use('/api/admin', adminRouter);
+app.use('/api/newsletter', newsletterRouter);
+app.use('/api/contact', contactRouter);
 
 const browserDist = path.join(__dirname, '..', '..', 'dist', 'gather-ecommerce', 'browser');
 if (fs.existsSync(browserDist)) {
