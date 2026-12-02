@@ -26,16 +26,36 @@
     </div>
 
     <div class="header-actions">
-      <label class="sr-only" for="display-currency">Display currency</label>
-      <select
-        id="display-currency"
-        class="currency-select"
-        [value]="currencyService.currency"
-        (change)="onCurrencyChange($event)"
-      >
-        <option value="USD">USD</option>
-        <option value="RWF">RWF</option>
-      </select>
+      <div class="currency-picker">
+        <span class="currency-label" id="currency-label">Currency</span>
+        <button
+          type="button"
+          class="currency-select"
+          aria-haspopup="listbox"
+          aria-labelledby="currency-label currency-button"
+          id="currency-button"
+          [attr.aria-expanded]="currencyOpen"
+          (click)="toggleCurrency()"
+        >
+          {{ currencyService.currency }}
+        </button>
+        @if (currencyOpen) {
+          <ul class="currency-options" role="listbox" aria-labelledby="currency-label">
+            @for (code of currencyCodes; track code) {
+              <li role="option" [attr.aria-selected]="code === currencyService.currency">
+                <button
+                  type="button"
+                  class="currency-option"
+                  [class.selected]="code === currencyService.currency"
+                  (click)="chooseCurrency(code)"
+                >
+                  {{ code }}
+                </button>
+              </li>
+            }
+          </ul>
+        }
+      </div>
       <button
         class="icon-btn"
         [attr.aria-label]="

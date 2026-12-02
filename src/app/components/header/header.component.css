@@ -98,15 +98,73 @@ nav.primary-nav a:hover {
   gap: 6px;
   flex-shrink: 0;
 }
+.currency-label {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--ink-soft);
+  white-space: nowrap;
+}
+.currency-picker {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
 .currency-select {
   border: 0;
   border-radius: 999px;
-  padding: 8px 10px;
-  background: var(--panel);
+  padding: 8px 28px 8px 14px;
+  background-color: var(--panel);
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' fill='none' stroke='%23888' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M1 1l4 4 4-4'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 11px center;
   color: var(--ink);
   font: inherit;
-  font-size: 12px;
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
   box-shadow: var(--shadow-inset-sm);
+}
+.currency-options {
+  position: absolute;
+  top: calc(100% + 10px);
+  right: 0;
+  min-width: 120px;
+  margin: 0;
+  padding: 12px;
+  list-style: none;
+  background: var(--panel);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-pop);
+  z-index: 50;
+}
+.currency-options li + li {
+  margin-top: 8px;
+}
+/* same raised pill as the account-menu buttons and the Currency label */
+.currency-option {
+  display: block;
+  width: 100%;
+  background: var(--bg);
+  border: none;
+  border-radius: 999px;
+  padding: 8px 14px;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--ink);
+  box-shadow: var(--shadow-raised-sm);
+}
+.currency-option:hover,
+.currency-option.selected {
+  color: var(--accent);
+}
+.currency-option:active {
+  box-shadow: var(--shadow-inset-sm);
+}
+@media (max-width: 640px) {
+  .currency-label {
+    display: none;
+  }
 }
 .hamburger {
   display: none;

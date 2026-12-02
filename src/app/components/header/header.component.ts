@@ -1,5 +1,5 @@
 import { AsyncPipe } from '@angular/common';
-import { Component, inject } from '@angular/core';
+import { Component, ElementRef, HostListener, inject } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { IconComponent } from '../icon/icon.component';
@@ -39,6 +39,9 @@ export class HeaderComponent {
   readonly cartDrawer = inject(CartDrawerService);
   readonly currencyService = inject(CurrencyService);
 
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  readonly currencyCodes = ['USD', 'RWF'];
+  currencyOpen = false;
   mobileNavOpen = false;
   sidebarOpen = false;
   searchQuery = '';
@@ -78,9 +81,24 @@ export class HeaderComponent {
     this.mobileNavOpen = false;
   }
 
-  onCurrencyChange(event: Event): void {
-    if (event.target instanceof HTMLSelectElement) {
-      this.currencyService.setCurrency(event.target.value);
+  toggleCurrency(): void {
+    this.currencyOpen = !this.currencyOpen;
+  }
+
+  chooseCurrency(code: string): void {
+    this.currencyService.setCurrency(code);
+    this.currencyOpen = false;
+  }
+
+  @HostListener('document:keydown.escape')
+  closeCurrency(): void {
+    this.currencyOpen = false;
+  }
+
+  @HostListener('document:click', ['$event'])
+  onDocumentClick(event: MouseEvent): void {
+    if (this.currencyOpen && !this.host.nativeElement.querySelector('.currency-picker')?.contains(event.target as Node)) {
+      this.currencyOpen = false;
     }
   }
 
