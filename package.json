@@ -12,7 +12,8 @@
     "watch": "ng build --watch --configuration development",
     "lint": "ng lint",
     "format": "prettier --write \"src/**/*.{ts,html,css}\"",
-    "format:check": "prettier --check \"src/**/*.{ts,html,css}\""
+    "format:check": "prettier --check \"src/**/*.{ts,html,css}\"",
+    "test": "vitest run"
   },
   "dependencies": {
     "@angular/common": "^21.2.26",
