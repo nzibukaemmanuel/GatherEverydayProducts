@@ -112,6 +112,24 @@ ordersRouter.post('/', optionalAuth, (req, res) => {
   res.status(201).json({ ...safeOrder, ...(guestAccessToken ? { guestAccessToken } : {}) });
 });
 
+/** Lets anyone with the order number and the email it was placed with look up its status. */
+ordersRouter.post('/track', (req, res) => {
+  const orderId = Number(req.body?.orderId);
+  const email = requireEmail(req.body ?? {});
+  if (!Number.isSafeInteger(orderId) || orderId <= 0) {
+    throw new ApiError(400, 'Enter a valid order number.');
+  }
+  const owner = db
+    .prepare(
+      'SELECT COALESCE(o.guest_email, u.email) AS email FROM orders o LEFT JOIN users u ON u.id = o.user_id WHERE o.id = ?',
+    )
+    .get(orderId) as { email: string } | undefined;
+  const order = owner?.email.toLowerCase() === email ? loadOrder(orderId) : null;
+  if (!order) throw new ApiError(404, 'We could not find an order matching those details.');
+  const { guest_access_token_hash: _tokenHash, user_id: _userId, ...safeOrder } = order;
+  res.json(safeOrder);
+});
+
 ordersRouter.get('/', requireAuth, (req, res) => {
   const ids = db
     .prepare('SELECT id FROM orders WHERE user_id = ? ORDER BY id DESC')
