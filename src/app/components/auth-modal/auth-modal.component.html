@@ -131,7 +131,7 @@
                     id="su-pass"
                     [type]="inputType('signupPass')"
                     formControlName="password"
-                    placeholder="At least 8 characters"
+                    placeholder="8+ characters, with a letter and a number"
                     [class.err]="
                       signupForm.get('password')!.invalid && signupForm.get('password')!.touched
                     "
@@ -306,7 +306,7 @@
                     id="np-pass"
                     [type]="inputType('resetPass')"
                     formControlName="password"
-                    placeholder="At least 8 characters"
+                    placeholder="8+ characters, with a letter and a number"
                   />
                   <button type="button" class="toggle-vis" (click)="toggleVisibility('resetPass')">
                     <app-icon

@@ -5,6 +5,7 @@ import { Subscription } from 'rxjs';
 import { IconComponent } from '../icon/icon.component';
 import { AuthModalService, AuthModalState, AuthTab } from '../../core/auth-modal.service';
 import { AuthService } from '../../core/auth.service';
+import { letterAndNumber } from '../../core/password-strength.validator';
 import { passwordsMatchValidator, passwordStrength } from '../../core/password-match.validator';
 
 type View = 'auth' | 'forgot';
@@ -49,7 +50,7 @@ export class AuthModalComponent implements OnInit, OnDestroy {
     {
       name: ['', Validators.required],
       email: ['', [Validators.required, Validators.email]],
-      password: ['', [Validators.required, Validators.minLength(8)]],
+      password: ['', [Validators.required, Validators.minLength(8), letterAndNumber]],
       confirm: ['', Validators.required],
       terms: [false, Validators.requiredTrue],
     },
@@ -62,7 +63,7 @@ export class AuthModalComponent implements OnInit, OnDestroy {
 
   resetForm = this.fb.group(
     {
-      password: ['', [Validators.required, Validators.minLength(8)]],
+      password: ['', [Validators.required, Validators.minLength(8), letterAndNumber]],
       confirm: ['', Validators.required],
     },
     { validators: passwordsMatchValidator('password', 'confirm') },
