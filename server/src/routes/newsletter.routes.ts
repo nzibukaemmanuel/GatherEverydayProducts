@@ -4,9 +4,9 @@ import { requireEmail } from '../lib/validate';
 
 export const newsletterRouter = Router();
 
-newsletterRouter.post('/', (req, res) => {
+newsletterRouter.post('/', async (req, res) => {
   const email = requireEmail(req.body ?? {});
-  db.prepare('INSERT OR IGNORE INTO subscribers (email) VALUES (?)').run(email);
+  await db.run('INSERT INTO subscribers (email) VALUES ($1) ON CONFLICT (email) DO NOTHING', [email]);
   // Same answer whether or not the address was already subscribed.
   res.status(201).json({ message: "Thanks for subscribing — you're on the list." });
 });

@@ -7,7 +7,7 @@ import { requireEmail, requireString } from '../lib/validate';
 
 export const contactRouter = Router();
 
-contactRouter.post('/', (req, res) => {
+contactRouter.post('/', async (req, res) => {
   const body = (req.body ?? {}) as Record<string, unknown>;
   const name = requireString(body, 'name');
   const email = requireEmail(body);
@@ -16,7 +16,7 @@ contactRouter.post('/', (req, res) => {
     throw new ApiError(400, 'Your message is too long.');
   }
 
-  db.prepare('INSERT INTO contact_messages (name, email, message) VALUES (?, ?, ?)').run(name, email, message);
+  await db.run('INSERT INTO contact_messages (name, email, message) VALUES ($1, $2, $3)', [name, email, message]);
 
   const inbox = process.env.CONTACT_INBOX || process.env.MAIL_FROM || process.env.SMTP_USER;
   if (inbox) {
