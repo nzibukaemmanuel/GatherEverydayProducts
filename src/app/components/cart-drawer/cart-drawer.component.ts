@@ -7,11 +7,10 @@ import { CartItem, CartService } from '../../core/cart.service';
 import { CurrencyService } from '../../core/currency.service';
 
 @Component({
-  selector: 'app-cart-drawer',
-  standalone: true,
-  imports: [AsyncPipe, NgClass, IconComponent, RouterLink],
-  templateUrl: './cart-drawer.component.html',
-  styleUrl: './cart-drawer.component.css',
+    selector: 'app-cart-drawer',
+    imports: [AsyncPipe, NgClass, IconComponent, RouterLink],
+    templateUrl: './cart-drawer.component.html',
+    styleUrl: './cart-drawer.component.css'
 })
 export class CartDrawerComponent {
   readonly currencyService = inject(CurrencyService);

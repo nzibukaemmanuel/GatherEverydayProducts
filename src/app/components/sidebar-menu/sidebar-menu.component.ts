@@ -5,11 +5,10 @@ import { MENU_SECTIONS } from '../../data/menu.data';
 import { MenuSection } from '../../models/catalog.models';
 
 @Component({
-  selector: 'app-sidebar-menu',
-  standalone: true,
-  imports: [IconComponent, RouterLink],
-  templateUrl: './sidebar-menu.component.html',
-  styleUrl: './sidebar-menu.component.css',
+    selector: 'app-sidebar-menu',
+    imports: [IconComponent, RouterLink],
+    templateUrl: './sidebar-menu.component.html',
+    styleUrl: './sidebar-menu.component.css'
 })
 export class SidebarMenuComponent {
   @Input() open = false;

@@ -5,11 +5,10 @@ import { ProductsService } from '../../core/products.service';
 import { Product } from '../../models/catalog.models';
 
 @Component({
-  selector: 'app-product-grid',
-  standalone: true,
-  imports: [ProductCardComponent, RouterLink],
-  templateUrl: './product-grid.component.html',
-  styleUrl: './product-grid.component.css',
+    selector: 'app-product-grid',
+    imports: [ProductCardComponent, RouterLink],
+    templateUrl: './product-grid.component.html',
+    styleUrl: './product-grid.component.css'
 })
 export class ProductGridComponent implements OnInit {
   products: Product[] = [];

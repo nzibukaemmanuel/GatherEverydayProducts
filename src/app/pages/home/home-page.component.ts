@@ -6,9 +6,8 @@ import { PromoBannerComponent } from '../../components/promo-banner/promo-banner
 import { NewsletterComponent } from '../../components/newsletter/newsletter.component';
 
 @Component({
-  selector: 'app-home-page',
-  standalone: true,
-  imports: [HeroComponent, CategoriesComponent, ProductGridComponent, PromoBannerComponent, NewsletterComponent],
-  templateUrl: './home-page.component.html',
+    selector: 'app-home-page',
+    imports: [HeroComponent, CategoriesComponent, ProductGridComponent, PromoBannerComponent, NewsletterComponent],
+    templateUrl: './home-page.component.html'
 })
 export class HomePageComponent {}

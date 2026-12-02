@@ -10,11 +10,10 @@ const POLL_INTERVAL_MS = 4000;
 const MAX_POLLS = 45; // about 3 minutes for the customer to approve the prompt
 
 @Component({
-  selector: 'app-order-confirmation-page',
-  standalone: true,
-  imports: [RouterLink, IconComponent, FormsModule],
-  templateUrl: './order-confirmation-page.component.html',
-  styleUrl: './order-confirmation-page.component.css',
+    selector: 'app-order-confirmation-page',
+    imports: [RouterLink, IconComponent, FormsModule],
+    templateUrl: './order-confirmation-page.component.html',
+    styleUrl: './order-confirmation-page.component.css'
 })
 export class OrderConfirmationPageComponent implements OnInit, OnDestroy {
   private readonly route = inject(ActivatedRoute);

@@ -18,18 +18,17 @@ interface NavLink {
 }
 
 @Component({
-  selector: 'app-header',
-  standalone: true,
-  imports: [
-    IconComponent,
-    SidebarMenuComponent,
-    AccountMenuComponent,
-    AsyncPipe,
-    RouterLink,
-    FormsModule,
-  ],
-  templateUrl: './header.component.html',
-  styleUrl: './header.component.css',
+    selector: 'app-header',
+    imports: [
+        IconComponent,
+        SidebarMenuComponent,
+        AccountMenuComponent,
+        AsyncPipe,
+        RouterLink,
+        FormsModule,
+    ],
+    templateUrl: './header.component.html',
+    styleUrl: './header.component.css'
 })
 export class HeaderComponent {
   private readonly authModal = inject(AuthModalService);

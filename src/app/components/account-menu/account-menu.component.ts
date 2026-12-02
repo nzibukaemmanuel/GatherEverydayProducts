@@ -4,11 +4,10 @@ import { IconComponent } from '../icon/icon.component';
 import { AuthService, AuthUser } from '../../core/auth.service';
 
 @Component({
-  selector: 'app-account-menu',
-  standalone: true,
-  imports: [IconComponent, RouterLink],
-  templateUrl: './account-menu.component.html',
-  styleUrl: './account-menu.component.css',
+    selector: 'app-account-menu',
+    imports: [IconComponent, RouterLink],
+    templateUrl: './account-menu.component.html',
+    styleUrl: './account-menu.component.css'
 })
 export class AccountMenuComponent {
   @Input({ required: true }) user!: AuthUser;

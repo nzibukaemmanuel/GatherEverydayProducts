@@ -9,11 +9,10 @@ import { AuthModalService } from './core/auth-modal.service';
 import { AuthService } from './core/auth.service';
 
 @Component({
-  selector: 'app-root',
-  standalone: true,
-  imports: [RouterOutlet, HeaderComponent, FooterComponent, AuthModalComponent, CartDrawerComponent],
-  templateUrl: './app.component.html',
-  styleUrl: './app.component.css',
+    selector: 'app-root',
+    imports: [RouterOutlet, HeaderComponent, FooterComponent, AuthModalComponent, CartDrawerComponent],
+    templateUrl: './app.component.html',
+    styleUrl: './app.component.css'
 })
 export class AppComponent implements OnInit {
   private readonly router = inject(Router);

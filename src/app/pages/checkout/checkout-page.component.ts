@@ -13,11 +13,10 @@ const SHIPPING_FEE: Record<CurrencyCode, number> = { USD: 6, RWF: 9000 };
 const FREE_SHIPPING_THRESHOLD: Record<CurrencyCode, number> = { USD: 75, RWF: 111000 };
 
 @Component({
-  selector: 'app-checkout-page',
-  standalone: true,
-  imports: [ReactiveFormsModule, AsyncPipe, RouterLink],
-  templateUrl: './checkout-page.component.html',
-  styleUrl: './checkout-page.component.css',
+    selector: 'app-checkout-page',
+    imports: [ReactiveFormsModule, AsyncPipe, RouterLink],
+    templateUrl: './checkout-page.component.html',
+    styleUrl: './checkout-page.component.css'
 })
 export class CheckoutPageComponent implements OnInit {
   private readonly destroyRef = inject(DestroyRef);

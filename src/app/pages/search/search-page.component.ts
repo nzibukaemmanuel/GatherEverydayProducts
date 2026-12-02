@@ -6,11 +6,10 @@ import { ProductsService } from '../../core/products.service';
 import { Product } from '../../models/catalog.models';
 
 @Component({
-  selector: 'app-search-page',
-  standalone: true,
-  imports: [ProductCardComponent],
-  templateUrl: './search-page.component.html',
-  styleUrl: './search-page.component.css',
+    selector: 'app-search-page',
+    imports: [ProductCardComponent],
+    templateUrl: './search-page.component.html',
+    styleUrl: './search-page.component.css'
 })
 export class SearchPageComponent implements OnInit {
   products: Product[] = [];

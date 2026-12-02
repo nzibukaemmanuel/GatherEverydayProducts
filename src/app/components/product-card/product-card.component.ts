@@ -7,11 +7,10 @@ import { CurrencyService } from '../../core/currency.service';
 import { Product } from '../../models/catalog.models';
 
 @Component({
-  selector: 'app-product-card',
-  standalone: true,
-  imports: [IconComponent, NgClass],
-  templateUrl: './product-card.component.html',
-  styleUrl: './product-card.component.css',
+    selector: 'app-product-card',
+    imports: [IconComponent, NgClass],
+    templateUrl: './product-card.component.html',
+    styleUrl: './product-card.component.css'
 })
 export class ProductCardComponent {
   @Input({ required: true }) product!: Product;

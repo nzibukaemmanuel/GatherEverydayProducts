@@ -11,11 +11,10 @@ import { ProductsService } from '../../core/products.service';
 import { Product } from '../../models/catalog.models';
 
 @Component({
-  selector: 'app-product-detail-page',
-  standalone: true,
-  imports: [NgClass, IconComponent, ProductCardComponent, RouterLink],
-  templateUrl: './product-detail-page.component.html',
-  styleUrl: './product-detail-page.component.css',
+    selector: 'app-product-detail-page',
+    imports: [NgClass, IconComponent, ProductCardComponent, RouterLink],
+    templateUrl: './product-detail-page.component.html',
+    styleUrl: './product-detail-page.component.css'
 })
 export class ProductDetailPageComponent implements OnInit {
   readonly currencyService = inject(CurrencyService);

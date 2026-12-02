@@ -8,11 +8,10 @@ const MAX_IMAGE_BYTES = 3 * 1024 * 1024;
 const IMAGE_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
 
 @Component({
-  selector: 'app-add-product-page',
-  standalone: true,
-  imports: [ReactiveFormsModule, RouterLink],
-  templateUrl: './add-product-page.component.html',
-  styleUrl: './add-product-page.component.css',
+    selector: 'app-add-product-page',
+    imports: [ReactiveFormsModule, RouterLink],
+    templateUrl: './add-product-page.component.html',
+    styleUrl: './add-product-page.component.css'
 })
 export class AddProductPageComponent implements OnInit, OnDestroy {
   private readonly fb = inject(FormBuilder);

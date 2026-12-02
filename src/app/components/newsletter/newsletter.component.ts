@@ -2,11 +2,10 @@ import { Component } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 
 @Component({
-  selector: 'app-newsletter',
-  standalone: true,
-  imports: [ReactiveFormsModule],
-  templateUrl: './newsletter.component.html',
-  styleUrl: './newsletter.component.css',
+    selector: 'app-newsletter',
+    imports: [ReactiveFormsModule],
+    templateUrl: './newsletter.component.html',
+    styleUrl: './newsletter.component.css'
 })
 export class NewsletterComponent {
   form = this.fb.group({

@@ -6,11 +6,10 @@ import { ProductsService } from '../../core/products.service';
 import { Category } from '../../models/catalog.models';
 
 @Component({
-  selector: 'app-categories',
-  standalone: true,
-  imports: [NgClass, IconComponent, RouterLink],
-  templateUrl: './categories.component.html',
-  styleUrl: './categories.component.css',
+    selector: 'app-categories',
+    imports: [NgClass, IconComponent, RouterLink],
+    templateUrl: './categories.component.html',
+    styleUrl: './categories.component.css'
 })
 export class CategoriesComponent implements OnInit {
   categories: Category[] = [];

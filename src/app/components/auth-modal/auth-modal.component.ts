@@ -10,11 +10,10 @@ import { passwordsMatchValidator, passwordStrength } from '../../core/password-m
 type View = 'auth' | 'forgot';
 
 @Component({
-  selector: 'app-auth-modal',
-  standalone: true,
-  imports: [CommonModule, ReactiveFormsModule, IconComponent],
-  templateUrl: './auth-modal.component.html',
-  styleUrl: './auth-modal.component.css',
+    selector: 'app-auth-modal',
+    imports: [CommonModule, ReactiveFormsModule, IconComponent],
+    templateUrl: './auth-modal.component.html',
+    styleUrl: './auth-modal.component.css'
 })
 export class AuthModalComponent implements OnInit, OnDestroy {
   private readonly fb = inject(FormBuilder);

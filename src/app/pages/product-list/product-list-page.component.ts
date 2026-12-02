@@ -7,11 +7,10 @@ import { ProductsService } from '../../core/products.service';
 import { Product } from '../../models/catalog.models';
 
 @Component({
-  selector: 'app-product-list-page',
-  standalone: true,
-  imports: [ProductCardComponent],
-  templateUrl: './product-list-page.component.html',
-  styleUrl: './product-list-page.component.css',
+    selector: 'app-product-list-page',
+    imports: [ProductCardComponent],
+    templateUrl: './product-list-page.component.html',
+    styleUrl: './product-list-page.component.css'
 })
 export class ProductListPageComponent implements OnInit {
   products: Product[] = [];
