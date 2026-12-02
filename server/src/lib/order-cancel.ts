@@ -1,18 +1,20 @@
-import { db } from '../db';
+import { transaction } from '../db';
 import { releaseStock } from './stock';
 
 /** Cancels a pending order and returns its stock. Returns false if the order was no longer pending. */
-export function cancelPendingOrder(orderId: number): boolean {
-  return db.transaction(() => {
-    const result = db
-      .prepare(`UPDATE orders SET status = 'cancelled' WHERE id = ? AND status = 'pending'`)
-      .run(orderId);
-    if (result.changes !== 1) return false;
-    db.prepare(
-      `UPDATE payment_attempts SET status = 'failed', updated_at = datetime('now')
-       WHERE order_id = ? AND status = 'pending'`,
-    ).run(orderId);
-    releaseStock(orderId);
+export async function cancelPendingOrder(orderId: number): Promise<boolean> {
+  return transaction(async (tx) => {
+    const changed = await tx.run(
+      `UPDATE orders SET status = 'cancelled' WHERE id = $1 AND status = 'pending'`,
+      [orderId],
+    );
+    if (changed !== 1) return false;
+    await tx.run(
+      `UPDATE payment_attempts SET status = 'failed', updated_at = now()
+       WHERE order_id = $1 AND status = 'pending'`,
+      [orderId],
+    );
+    await releaseStock(tx, orderId);
     return true;
-  })();
+  });
 }
