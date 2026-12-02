@@ -13,6 +13,7 @@ import { categoriesRouter } from './routes/categories.routes';
 import { ordersRouter } from './routes/orders.routes';
 import { paymentsRouter } from './routes/payments.routes';
 import { productsRouter } from './routes/products.routes';
+import { logConfigWarnings } from './lib/config-check';
 import { errorHandler } from './lib/errors';
 import { startStaleOrderSweep } from './lib/stale-orders';
 import { authLimiter, corsOptions, formLimiter, resetLimiter } from './lib/security';
@@ -60,6 +61,7 @@ app.use(errorHandler);
 const port = Number(process.env.PORT) || 3000;
 const server = app.listen(port, () => {
   console.log(`API listening on http://localhost:${port}`);
+  logConfigWarnings();
   startStaleOrderSweep();
 });
 
