@@ -11,11 +11,16 @@ import { ordersRouter } from './routes/orders.routes';
 import { paymentsRouter } from './routes/payments.routes';
 import { productsRouter } from './routes/products.routes';
 import { errorHandler } from './lib/errors';
+import { startStaleOrderSweep } from './lib/stale-orders';
 import { UPLOAD_DIR } from './lib/uploads';
 
 const app = express();
 app.use(cors());
 app.use(express.json());
+
+app.get('/api/health', (_req, res) => {
+  res.json({ status: 'ok', uptime: Math.round(process.uptime()) });
+});
 
 app.use('/api/uploads', express.static(UPLOAD_DIR, { maxAge: '7d', immutable: true }));
 app.use('/api/categories', categoriesRouter);
@@ -42,4 +47,5 @@ app.use(errorHandler);
 const port = Number(process.env.PORT) || 3000;
 app.listen(port, () => {
   console.log(`API listening on http://localhost:${port}`);
+  startStaleOrderSweep();
 });
