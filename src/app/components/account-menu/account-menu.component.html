@@ -9,6 +9,8 @@
       <a class="logout-btn" routerLink="/account/orders" (click)="open = false">My orders</a>
       <a class="logout-btn" routerLink="/account/settings" (click)="open = false">Account settings</a>
       @if (user.isAdmin) {
+        <a class="logout-btn" routerLink="/admin/orders" (click)="open = false">Manage orders</a>
+        <a class="logout-btn" routerLink="/admin/products" (click)="open = false">Manage products</a>
         <a class="logout-btn" routerLink="/admin/products/new" (click)="open = false">Add product</a>
       }
       <button class="logout-btn" (click)="logout()">Log out</button>
