@@ -10,6 +10,7 @@ import { AddProductPageComponent } from './pages/add-product/add-product-page.co
 import { adminGuard } from './core/admin.guard';
 import { authGuard } from './core/auth.guard';
 import { AccountSettingsPageComponent } from './pages/account-settings/account-settings-page.component';
+import { TrackOrderPageComponent } from './pages/track-order/track-order-page.component';
 import { MyOrdersPageComponent } from './pages/my-orders/my-orders-page.component';
 
 export const routes: Routes = [
@@ -22,6 +23,7 @@ export const routes: Routes = [
   { path: 'new-arrivals', component: ProductListPageComponent, data: { badge: 'New' } },
   { path: 'product/:sku', component: ProductDetailPageComponent },
   { path: 'search', component: SearchPageComponent },
+  { path: 'track-order', component: TrackOrderPageComponent },
   { path: 'checkout', component: CheckoutPageComponent },
   { path: 'reset-password', component: HomePageComponent },
   { path: 'order-confirmation/:id', component: OrderConfirmationPageComponent },

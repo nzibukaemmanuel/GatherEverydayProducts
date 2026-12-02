@@ -1,0 +1,64 @@
+<section class="wrap page">
+  <h1>Track an order</h1>
+  <p class="lede">
+    Enter your order number and the email address you used at checkout. Signed-in customers can also
+    see every order under <a class="link" routerLink="/account/orders">My orders</a>.
+  </p>
+
+  <form class="card-panel" [formGroup]="form" (ngSubmit)="submit()" novalidate>
+    <div class="form-field">
+      <label for="orderId">Order number</label>
+      <input id="orderId" formControlName="orderId" placeholder="e.g. 42" inputmode="numeric" />
+      @if (form.controls.orderId.touched && form.controls.orderId.invalid) {
+        <p class="form-error">Enter the order number from your confirmation.</p>
+      }
+    </div>
+    <div class="form-field">
+      <label for="email">Email</label>
+      <input id="email" type="email" formControlName="email" autocomplete="email" />
+      @if (form.controls.email.touched && form.controls.email.invalid) {
+        <p class="form-error">Enter a valid email address.</p>
+      }
+    </div>
+    @if (errorMessage) {
+      <p class="form-error" role="alert">{{ errorMessage }}</p>
+    }
+    <button type="submit" class="btn btn-primary" [disabled]="searching">
+      {{ searching ? 'Looking…' : 'Track order' }}
+    </button>
+  </form>
+
+  @if (order) {
+    <div class="card-panel" aria-live="polite">
+      <div class="head">
+        <strong>Order #{{ order.id }}</strong>
+        <span [class]="pillClass(describe(order).tone)">{{ describe(order).label }}</span>
+      </div>
+      <p class="meta">Placed {{ order.created_at + 'Z' | date: 'medium' }}</p>
+
+      @if (order.status !== 'cancelled') {
+        <ol class="steps">
+          @for (step of steps; track step; let i = $index) {
+            <li [class.done]="i < progress(order)">{{ step }}</li>
+          }
+        </ol>
+      }
+      @if (order.tracking_note) {
+        <p class="note"><strong>Shipping note:</strong> {{ order.tracking_note }}</p>
+      }
+
+      <div class="lines">
+        @for (item of order.items; track item.sku) {
+          <div class="line">
+            <span>{{ item.name }} × {{ item.qty }}</span>
+            <span>{{ formatAmount(item.price * item.qty) }}</span>
+          </div>
+        }
+        <div class="line total">
+          <span>Total</span>
+          <span>{{ formatAmount(order.total) }}</span>
+        </div>
+      </div>
+    </div>
+  }
+</section>
