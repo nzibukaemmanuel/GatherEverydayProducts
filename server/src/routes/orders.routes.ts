@@ -5,11 +5,10 @@ import { ApiError } from '../lib/errors';
 import { requireEmail, requireString } from '../lib/validate';
 import { optionalAuth } from '../lib/auth';
 import { assertOrderAccess, hashGuestOrderToken } from '../lib/order-access';
+import { orderTotals } from '../lib/pricing';
+import { reserveStock } from '../lib/stock';
 
 export const ordersRouter = Router();
-
-const SHIPPING_FEE = 6;
-const FREE_SHIPPING_THRESHOLD = 75;
 
 interface OrderItemInput {
   sku: string;
@@ -72,14 +71,7 @@ ordersRouter.post('/', optionalAuth, (req, res) => {
     return { sku: product.sku, name: product.name, price, qty: item.qty };
   });
 
-  const subtotal = resolvedItems.reduce((sum, item) => sum + item.price * item.qty, 0);
-  const shippingFee =
-    subtotal >= (currency === 'RWF' ? 111000 : FREE_SHIPPING_THRESHOLD)
-      ? 0
-      : currency === 'RWF'
-        ? 9000
-        : SHIPPING_FEE;
-  const total = subtotal + shippingFee;
+  const { subtotal, shippingFee, total } = orderTotals(resolvedItems, currency);
   const guestAccessToken = req.user ? null : crypto.randomBytes(32).toString('hex');
 
   const insertOrder = db.prepare(`
@@ -93,6 +85,7 @@ ordersRouter.post('/', optionalAuth, (req, res) => {
   `);
 
   const orderId = db.transaction(() => {
+    reserveStock(resolvedItems);
     const { lastInsertRowid } = insertOrder.run({
       userId: req.user?.id ?? null,
       guestEmail: req.user ? null : requireEmail({ email: guestEmail }),
