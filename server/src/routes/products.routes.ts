@@ -1,52 +1,47 @@
 import { NextFunction, Request, Response, Router } from 'express';
 import multer from 'multer';
-import { db } from '../db';
+import { db, transaction } from '../db';
 import { ApiError } from '../lib/errors';
 import { requireAdmin } from '../lib/auth';
 import { imageUpload, MAX_IMAGE_BYTES, removeProductImage, saveProductImage } from '../lib/uploads';
 
 export const productsRouter = Router();
 
+// Aliases are quoted because Postgres lowercases unquoted names.
 const PRODUCT_COLUMNS = `
-  p.sku, p.name, p.description, p.price, p.price_rwf AS priceRwf, p.icon, p.tint, p.badge, p.rating,
-  p.featured, p.stock, p.image_path AS imageUrl, c.slug AS category
+  p.sku, p.name, p.description, p.price, p.price_rwf AS "priceRwf", p.icon, p.tint, p.badge, p.rating,
+  p.featured, p.stock, p.image_path AS "imageUrl", c.slug AS category
 `;
+const PRODUCT_FROM = 'FROM products p JOIN categories c ON c.id = p.category_id';
 
-productsRouter.get('/', (req, res) => {
+const SKU_LOCK_ID = 727275;
+
+async function findProduct(sku: string) {
+  return db.get(`SELECT ${PRODUCT_COLUMNS} ${PRODUCT_FROM} WHERE p.sku = $1`, [sku]);
+}
+
+productsRouter.get('/', async (req, res) => {
   const { category, q, badge, featured } = req.query;
   const clauses: string[] = [];
-  const params: Record<string, unknown> = {};
+  const params: unknown[] = [];
+  const bind = (value: unknown) => `$${params.push(value)}`;
 
-  if (typeof category === 'string') {
-    clauses.push('c.slug = @category');
-    params.category = category;
-  }
-  if (typeof badge === 'string') {
-    clauses.push('p.badge = @badge');
-    params.badge = badge;
-  }
+  if (typeof category === 'string') clauses.push(`c.slug = ${bind(category)}`);
+  if (typeof badge === 'string') clauses.push(`p.badge = ${bind(badge)}`);
   if (typeof featured === 'string') {
-    clauses.push('p.featured = @featured');
-    params.featured = featured === 'true' || featured === '1' ? 1 : 0;
+    clauses.push(`p.featured = ${bind(featured === 'true' || featured === '1' ? 1 : 0)}`);
   }
   if (typeof q === 'string' && q.trim()) {
-    clauses.push('(p.name LIKE @q OR p.description LIKE @q)');
-    params.q = `%${q.trim()}%`;
+    const pattern = bind(`%${q.trim()}%`);
+    clauses.push(`(p.name ILIKE ${pattern} OR p.description ILIKE ${pattern})`);
   }
 
   const where = clauses.length ? `WHERE ${clauses.join(' AND ')}` : '';
-  const products = db
-    .prepare(
-      `SELECT ${PRODUCT_COLUMNS} FROM products p JOIN categories c ON c.id = p.category_id ${where} ORDER BY p.id`,
-    )
-    .all(params);
-  res.json(products);
+  res.json(await db.all(`SELECT ${PRODUCT_COLUMNS} ${PRODUCT_FROM} ${where} ORDER BY p.id`, params));
 });
 
-productsRouter.get('/:sku', (req, res) => {
-  const product = db
-    .prepare(`SELECT ${PRODUCT_COLUMNS} FROM products p JOIN categories c ON c.id = p.category_id WHERE p.sku = ?`)
-    .get(req.params.sku);
+productsRouter.get('/:sku', async (req, res) => {
+  const product = await findProduct(req.params.sku);
   if (!product) {
     throw new ApiError(404, 'Product not found.');
   }
@@ -102,8 +97,18 @@ function uploadPhoto(req: Request, res: Response, next: NextFunction): void {
   });
 }
 
-productsRouter.post('/', requireAdmin, uploadPhoto, (req, res) => {
-  const body = (req.body ?? {}) as Record<string, unknown>;
+interface ProductFields {
+  name: string;
+  description: string;
+  badge: string | null;
+  price: number;
+  priceRwf: number;
+  featured: number;
+  stock: number;
+  category: { id: number; icon: string; tint: string };
+}
+
+async function readProductFields(body: Record<string, unknown>): Promise<ProductFields> {
   const name = textField(body, 'name', 120);
   const description = textField(body, 'description', 2000);
   const badge = textField(body, 'badge', 20, false) || null;
@@ -111,83 +116,103 @@ productsRouter.post('/', requireAdmin, uploadPhoto, (req, res) => {
   const priceRwf = priceField(body, 'priceRwf', true);
   const featured = body.featured === 'true' || body.featured === '1' ? 1 : 0;
   const stock = stockField(body);
-
-  const category = db
-    .prepare('SELECT id, icon, tint FROM categories WHERE slug = ?')
-    .get(textField(body, 'category', 60)) as { id: number; icon: string; tint: string } | undefined;
+  const category = await db.get<{ id: number; icon: string; tint: string }>(
+    'SELECT id, icon, tint FROM categories WHERE slug = $1',
+    [textField(body, 'category', 60)],
+  );
   if (!category) throw new ApiError(400, 'Choose a valid category.');
+  return { name, description, badge, price, priceRwf, featured, stock, category };
+}
+
+productsRouter.post('/', requireAdmin, uploadPhoto, async (req, res) => {
+  const fields = await readProductFields((req.body ?? {}) as Record<string, unknown>);
   if (!req.file) throw new ApiError(400, 'A product photo is required.');
 
-  const imagePath = saveProductImage(req.file);
+  const imageUrl = await saveProductImage(req.file);
   try {
-    const sku = db.transaction(() => {
-      const last = db
-        .prepare(`SELECT MAX(CAST(SUBSTR(sku, 4) AS INTEGER)) AS n FROM products WHERE sku GLOB 'GT-[0-9]*'`)
-        .get() as { n: number | null };
-      const next = `GT-${String((last.n ?? 0) + 1).padStart(4, '0')}`;
-      db.prepare(
+    const sku = await transaction(async (tx) => {
+      // Serialises SKU numbering so two admins adding products at once can't pick the same number.
+      await tx.run('SELECT pg_advisory_xact_lock($1)', [SKU_LOCK_ID]);
+      const last = await tx.get<{ n: number | null }>(
+        `SELECT MAX(SUBSTR(sku, 4)::int) AS n FROM products WHERE sku ~ '^GT-[0-9]+$'`,
+      );
+      const next = `GT-${String((last?.n ?? 0) + 1).padStart(4, '0')}`;
+      await tx.run(
         `INSERT INTO products (sku, name, description, price, price_rwf, icon, tint, badge, rating,
                                category_id, featured, image_path, stock)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?, ?, ?)`,
-      ).run(next, name, description, price, priceRwf, category.icon, category.tint, badge, category.id, featured, imagePath, stock);
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, 0, $9, $10, $11, $12)`,
+        [
+          next,
+          fields.name,
+          fields.description,
+          fields.price,
+          fields.priceRwf,
+          fields.category.icon,
+          fields.category.tint,
+          fields.badge,
+          fields.category.id,
+          fields.featured,
+          imageUrl,
+          fields.stock,
+        ],
+      );
       return next;
-    })();
+    });
 
-    const product = db
-      .prepare(`SELECT ${PRODUCT_COLUMNS} FROM products p JOIN categories c ON c.id = p.category_id WHERE p.sku = ?`)
-      .get(sku);
-    res.status(201).json(product);
+    res.status(201).json(await findProduct(sku));
   } catch (error) {
-    removeProductImage(imagePath);
+    await removeProductImage(imageUrl);
     throw error;
   }
 });
 
-productsRouter.put('/:sku', requireAdmin, uploadPhoto, (req, res) => {
-  const existing = db.prepare('SELECT id, image_path FROM products WHERE sku = ?').get(req.params.sku) as
-    | { id: number; image_path: string | null }
-    | undefined;
-  if (!existing) throw new ApiError(404, 'Product not found.');
-
-  const body = (req.body ?? {}) as Record<string, unknown>;
-  const name = textField(body, 'name', 120);
-  const description = textField(body, 'description', 2000);
-  const badge = textField(body, 'badge', 20, false) || null;
-  const price = priceField(body, 'price', false);
-  const priceRwf = priceField(body, 'priceRwf', true);
-  const featured = body.featured === 'true' || body.featured === '1' ? 1 : 0;
-  const stock = stockField(body);
-  const category = db
-    .prepare('SELECT id, icon, tint FROM categories WHERE slug = ?')
-    .get(textField(body, 'category', 60)) as { id: number; icon: string; tint: string } | undefined;
-  if (!category) throw new ApiError(400, 'Choose a valid category.');
-
-  const newImage = req.file ? saveProductImage(req.file) : null;
-  try {
-    db.prepare(
-      `UPDATE products SET name = ?, description = ?, badge = ?, price = ?, price_rwf = ?, featured = ?,
-         stock = ?, category_id = ?, icon = ?, tint = ?, image_path = COALESCE(?, image_path)
-       WHERE id = ?`,
-    ).run(name, description, badge, price, priceRwf, featured, stock, category.id, category.icon, category.tint, newImage, existing.id);
-  } catch (error) {
-    if (newImage) removeProductImage(newImage);
-    throw error;
-  }
-  if (newImage && existing.image_path) removeProductImage(existing.image_path);
-
-  res.json(
-    db
-      .prepare(`SELECT ${PRODUCT_COLUMNS} FROM products p JOIN categories c ON c.id = p.category_id WHERE p.sku = ?`)
-      .get(req.params.sku),
+productsRouter.put('/:sku', requireAdmin, uploadPhoto, async (req, res) => {
+  const existing = await db.get<{ id: number; image_path: string | null }>(
+    'SELECT id, image_path FROM products WHERE sku = $1',
+    [req.params.sku],
   );
+  if (!existing) throw new ApiError(404, 'Product not found.');
+
+  const fields = await readProductFields((req.body ?? {}) as Record<string, unknown>);
+
+  const newImage = req.file ? await saveProductImage(req.file) : null;
+  try {
+    await db.run(
+      `UPDATE products SET name = $1, description = $2, badge = $3, price = $4, price_rwf = $5,
+         featured = $6, stock = $7, category_id = $8, icon = $9, tint = $10,
+         image_path = COALESCE($11, image_path)
+       WHERE id = $12`,
+      [
+        fields.name,
+        fields.description,
+        fields.badge,
+        fields.price,
+        fields.priceRwf,
+        fields.featured,
+        fields.stock,
+        fields.category.id,
+        fields.category.icon,
+        fields.category.tint,
+        newImage,
+        existing.id,
+      ],
+    );
+  } catch (error) {
+    if (newImage) await removeProductImage(newImage);
+    throw error;
+  }
+  if (newImage && existing.image_path) await removeProductImage(existing.image_path);
+
+  res.json(await findProduct(String(req.params.sku)));
 });
 
-productsRouter.delete('/:sku', requireAdmin, (req, res) => {
-  const existing = db.prepare('SELECT id, image_path FROM products WHERE sku = ?').get(req.params.sku) as
-    | { id: number; image_path: string | null }
-    | undefined;
+productsRouter.delete('/:sku', requireAdmin, async (req, res) => {
+  const existing = await db.get<{ id: number; image_path: string | null }>(
+    'SELECT id, image_path FROM products WHERE sku = $1',
+    [req.params.sku],
+  );
   if (!existing) throw new ApiError(404, 'Product not found.');
-  db.prepare('DELETE FROM products WHERE id = ?').run(existing.id);
-  if (existing.image_path) removeProductImage(existing.image_path);
+  await db.run('DELETE FROM products WHERE id = $1', [existing.id]);
+  if (existing.image_path) await removeProductImage(existing.image_path);
   res.status(204).end();
 });
