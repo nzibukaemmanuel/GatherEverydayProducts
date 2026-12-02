@@ -2,7 +2,7 @@ import crypto from 'crypto';
 import { Router } from 'express';
 import { db } from '../db';
 import { ApiError } from '../lib/errors';
-import { requireEmail, requireString } from '../lib/validate';
+import { requireEmail, requireStrongPassword, requireString } from '../lib/validate';
 import { hashPassword, isAdminEmail, requireAuth, signToken, verifyPassword } from '../lib/auth';
 import { sendPasswordResetEmail } from '../lib/mailer';
 
@@ -30,7 +30,7 @@ function hashResetToken(token: string): string {
 authRouter.post('/signup', (req, res) => {
   const name = requireString(req.body, 'name');
   const email = requireEmail(req.body);
-  const password = requireString(req.body, 'password', 8);
+  const password = requireStrongPassword(req.body);
 
   const existing = db.prepare('SELECT id FROM users WHERE email = ?').get(email);
   if (existing) {
@@ -105,7 +105,7 @@ authRouter.get('/reset-password/validate', (req, res) => {
 
 authRouter.post('/reset-password', (req, res) => {
   const token = requireString(req.body, 'token');
-  const password = requireString(req.body, 'password', 8);
+  const password = requireStrongPassword(req.body);
 
   const row = db
     .prepare('SELECT id, user_id, expires_at FROM password_resets WHERE token_hash = ?')
