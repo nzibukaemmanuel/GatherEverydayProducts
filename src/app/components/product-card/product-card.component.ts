@@ -24,12 +24,17 @@ export class ProductCardComponent {
     return [0, 1, 2].map((i) => i < rating);
   }
 
+  get soldOut(): boolean {
+    return this.product.stock === 0;
+  }
+
   goToDetail(): void {
     this.router.navigate(['/product', this.product.sku]);
   }
 
   onAddToCart(event: Event): void {
     event.stopPropagation();
+    if (this.soldOut) return;
     this.cartService.add(this.product);
     this.justAdded = true;
     setTimeout(() => (this.justAdded = false), 1200);

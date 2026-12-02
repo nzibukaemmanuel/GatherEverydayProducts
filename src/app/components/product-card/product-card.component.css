@@ -118,3 +118,13 @@
 .card .badge {
   z-index: 1;
 }
+
+.card .badge--sold {
+  background: var(--error);
+  color: #fff;
+}
+.add-btn:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+  box-shadow: none;
+}

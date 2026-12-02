@@ -7,7 +7,9 @@
   (keydown.enter)="goToDetail()"
 >
   <div class="stage" [ngClass]="'ic-' + product.tint">
-    @if (product.badge) {
+    @if (soldOut) {
+      <span class="badge badge--sold">Sold out</span>
+    } @else if (product.badge) {
       <span class="badge">{{ product.badge }}</span>
     }
     @if (product.imageUrl) {
@@ -35,6 +37,7 @@
     </div>
     <button
       class="add-btn"
+      [disabled]="soldOut"
       [attr.aria-label]="'Add ' + product.name + ' to cart'"
       (click)="onAddToCart($event)"
     >
