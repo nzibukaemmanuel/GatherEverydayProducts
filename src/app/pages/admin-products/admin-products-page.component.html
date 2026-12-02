@@ -1,0 +1,58 @@
+<section class="wrap page admin">
+  <div class="top">
+    <div>
+      <h1>Products</h1>
+      <p class="lede">
+        Edit details and stock, or remove products.
+        <a class="link" routerLink="/admin/orders">Orders →</a>
+      </p>
+    </div>
+    <a class="btn btn-primary" routerLink="/admin/products/new">Add product</a>
+  </div>
+
+  @if (errorMessage) {
+    <p class="form-error" role="alert">{{ errorMessage }}</p>
+  }
+
+  @if (loading) {
+    <p class="lede">Loading products…</p>
+  } @else {
+    <div class="card-panel table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>SKU</th>
+            <th>Name</th>
+            <th>Category</th>
+            <th>Price</th>
+            <th>Stock</th>
+            <th></th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (product of products; track product.sku) {
+            <tr>
+              <td class="mono">{{ product.sku }}</td>
+              <td>{{ product.name }}</td>
+              <td>{{ product.category }}</td>
+              <td class="mono">{{ currencyService.format(product.price, 'USD') }}</td>
+              <td>
+                <span class="pill" [class.pill--bad]="(product.stock ?? 0) <= 5">{{ stockLabel(product) }}</span>
+              </td>
+              <td class="actions">
+                <a class="btn btn-ghost" [routerLink]="['/admin/products', product.sku, 'edit']">Edit</a>
+                <button
+                  class="btn btn-ghost"
+                  [disabled]="deletingSku === product.sku"
+                  (click)="remove(product)"
+                >
+                  Delete
+                </button>
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  }
+</section>

@@ -1,0 +1,93 @@
+<section class="wrap page admin">
+  <h1>Orders</h1>
+  <p class="lede">
+    Ship paid orders and keep an eye on what needs attention.
+    <a class="link" routerLink="/admin/products">Manage products →</a>
+  </p>
+
+  @if (stats) {
+    <div class="stats">
+      <div class="stat"><strong>{{ stats.toShip }}</strong><span>to ship</span></div>
+      <div class="stat"><strong>{{ stats.pendingOrders }}</strong><span>awaiting payment</span></div>
+      <div class="stat"><strong>{{ stats.lowStock }}</strong><span>low stock</span></div>
+      <div class="stat"><strong>{{ stats.outOfStock }}</strong><span>sold out</span></div>
+      <div class="stat"><strong>{{ stats.subscribers }}</strong><span>subscribers</span></div>
+    </div>
+  }
+
+  <div class="filters" role="tablist">
+    @for (f of filters; track f.value) {
+      <button
+        type="button"
+        class="chip"
+        role="tab"
+        [class.active]="filter === f.value"
+        [attr.aria-selected]="filter === f.value"
+        (click)="setFilter(f.value)"
+      >
+        {{ f.label }}
+      </button>
+    }
+  </div>
+
+  @if (errorMessage) {
+    <p class="form-error" role="alert">{{ errorMessage }}</p>
+  }
+
+  @if (loading) {
+    <p class="lede">Loading orders…</p>
+  } @else if (orders.length === 0) {
+    <p class="lede">No orders match this filter.</p>
+  } @else {
+    @for (order of orders; track order.id) {
+      <article class="card-panel order">
+        <div class="row">
+          <div>
+            <strong>Order #{{ order.id }}</strong>
+            <span class="meta">{{ order.created_at + 'Z' | date: 'medium' }}</span>
+          </div>
+          <span [class]="pillClass(describe(order).tone)">{{ describe(order).label }}</span>
+        </div>
+        <p class="customer">
+          {{ order.shipping_name }} · {{ order.customer_email }}<br />
+          {{ order.shipping_address }}, {{ order.shipping_city }} {{ order.shipping_postal }},
+          {{ order.shipping_country }}
+        </p>
+        <ul class="items">
+          @for (item of order.items; track item.sku) {
+            <li>{{ item.qty }} × {{ item.name }}</li>
+          }
+        </ul>
+        <div class="row foot">
+          <strong>{{ formatAmount(order, order.total) }}</strong>
+
+          @if (order.status === 'paid') {
+            <div class="actions">
+              <input
+                class="note"
+                placeholder="Shipping note (optional)"
+                maxlength="500"
+                [ngModel]="notes[order.id] ?? order.tracking_note ?? ''"
+                (ngModelChange)="notes[order.id] = $event"
+                [attr.aria-label]="'Shipping note for order ' + order.id"
+              />
+              @if (order.fulfillment_status === 'processing') {
+                <button class="btn btn-primary" [disabled]="busyId === order.id" (click)="fulfil(order, 'shipped')">
+                  Mark shipped
+                </button>
+              } @else if (order.fulfillment_status === 'shipped') {
+                <button class="btn btn-primary" [disabled]="busyId === order.id" (click)="fulfil(order, 'delivered')">
+                  Mark delivered
+                </button>
+              }
+            </div>
+          } @else if (order.status === 'pending') {
+            <button class="btn btn-ghost" [disabled]="busyId === order.id" (click)="cancel(order)">
+              Cancel order
+            </button>
+          }
+        </div>
+      </article>
+    }
+  }
+</section>
