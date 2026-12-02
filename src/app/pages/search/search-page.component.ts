@@ -1,4 +1,4 @@
-import { Component, OnInit } from '@angular/core';
+import { Component, inject, OnInit } from '@angular/core';
 import { ActivatedRoute } from '@angular/router';
 import { switchMap } from 'rxjs/operators';
 import { ProductCardComponent } from '../../components/product-card/product-card.component';
@@ -16,10 +16,8 @@ export class SearchPageComponent implements OnInit {
   query = '';
   loading = true;
 
-  constructor(
-    private readonly route: ActivatedRoute,
-    private readonly productsService: ProductsService,
-  ) {}
+  private readonly route = inject(ActivatedRoute);
+  private readonly productsService = inject(ProductsService);
 
   ngOnInit(): void {
     this.route.queryParamMap

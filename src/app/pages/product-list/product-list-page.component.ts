@@ -1,4 +1,4 @@
-import { Component, OnInit } from '@angular/core';
+import { Component, inject, OnInit } from '@angular/core';
 import { ActivatedRoute } from '@angular/router';
 import { combineLatest } from 'rxjs';
 import { switchMap } from 'rxjs/operators';
@@ -17,10 +17,8 @@ export class ProductListPageComponent implements OnInit {
   heading = 'All products';
   loading = true;
 
-  constructor(
-    private readonly route: ActivatedRoute,
-    private readonly productsService: ProductsService,
-  ) {}
+  private readonly route = inject(ActivatedRoute);
+  private readonly productsService = inject(ProductsService);
 
   ngOnInit(): void {
     combineLatest([this.route.paramMap, this.route.data])
