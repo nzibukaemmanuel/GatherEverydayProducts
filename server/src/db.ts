@@ -7,7 +7,7 @@ if (!fs.existsSync(dataDir)) {
   fs.mkdirSync(dataDir, { recursive: true });
 }
 
-export const db = new Database(path.join(dataDir, 'gather.sqlite'));
+export const db = new Database(process.env.DB_PATH || path.join(dataDir, 'gather.sqlite'));
 db.pragma('foreign_keys = ON');
 
 db.exec(`
