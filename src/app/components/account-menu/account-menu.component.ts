@@ -1,4 +1,4 @@
-import { Component, ElementRef, HostListener, Input } from '@angular/core';
+import { Component, ElementRef, HostListener, inject, Input } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { IconComponent } from '../icon/icon.component';
 import { AuthService, AuthUser } from '../../core/auth.service';
@@ -14,10 +14,8 @@ export class AccountMenuComponent {
 
   open = false;
 
-  constructor(
-    private readonly authService: AuthService,
-    private readonly elementRef: ElementRef<HTMLElement>,
-  ) {}
+  private readonly authService = inject(AuthService);
+  private readonly elementRef = inject<ElementRef<HTMLElement>>(ElementRef);
 
   @HostListener('document:click', ['$event'])
   onDocumentClick(event: MouseEvent): void {

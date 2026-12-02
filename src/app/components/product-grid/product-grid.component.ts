@@ -1,4 +1,4 @@
-import { Component, OnInit } from '@angular/core';
+import { Component, inject, OnInit } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { ProductCardComponent } from '../product-card/product-card.component';
 import { ProductsService } from '../../core/products.service';
@@ -13,7 +13,7 @@ import { Product } from '../../models/catalog.models';
 export class ProductGridComponent implements OnInit {
   products: Product[] = [];
 
-  constructor(private readonly productsService: ProductsService) {}
+  private readonly productsService = inject(ProductsService);
 
   ngOnInit(): void {
     this.productsService.list({ featured: true }).subscribe((products) => (this.products = products));
