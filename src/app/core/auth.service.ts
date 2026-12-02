@@ -1,5 +1,5 @@
 import { HttpClient } from '@angular/common/http';
-import { Injectable } from '@angular/core';
+import { inject, Injectable } from '@angular/core';
 import { BehaviorSubject, Observable, tap } from 'rxjs';
 import { environment } from '../../environments/environment';
 
@@ -19,10 +19,9 @@ const STORAGE_KEY = 'gather-auth';
 
 @Injectable({ providedIn: 'root' })
 export class AuthService {
+  private readonly http = inject(HttpClient);
   private readonly userSubject = new BehaviorSubject<AuthUser | null>(this.readStoredUser());
   readonly currentUser$ = this.userSubject.asObservable();
-
-  constructor(private readonly http: HttpClient) {}
 
   get token(): string | null {
     return this.readStored()?.token ?? null;

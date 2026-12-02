@@ -1,5 +1,5 @@
 import { HttpClient, HttpParams } from '@angular/common/http';
-import { Injectable } from '@angular/core';
+import { inject, Injectable } from '@angular/core';
 import { Observable } from 'rxjs';
 import { environment } from '../../environments/environment';
 import { Category, Product } from '../models/catalog.models';
@@ -13,7 +13,7 @@ export interface ProductFilter {
 
 @Injectable({ providedIn: 'root' })
 export class ProductsService {
-  constructor(private readonly http: HttpClient) {}
+  private readonly http = inject(HttpClient);
 
   list(filter: ProductFilter = {}): Observable<Product[]> {
     let params = new HttpParams();
