@@ -1,6 +1,7 @@
 import 'dotenv/config';
 import cors from 'cors';
 import express from 'express';
+import helmet from 'helmet';
 import fs from 'fs';
 import path from 'path';
 import './db';
@@ -14,11 +15,14 @@ import { paymentsRouter } from './routes/payments.routes';
 import { productsRouter } from './routes/products.routes';
 import { errorHandler } from './lib/errors';
 import { startStaleOrderSweep } from './lib/stale-orders';
+import { authLimiter, corsOptions, formLimiter, resetLimiter } from './lib/security';
 import { UPLOAD_DIR } from './lib/uploads';
 
 const app = express();
-app.use(cors());
-app.use(express.json());
+app.set('trust proxy', 1);
+app.use(helmet({ contentSecurityPolicy: false }));
+app.use(cors(corsOptions()));
+app.use(express.json({ limit: '100kb' }));
 
 app.get('/api/health', (_req, res) => {
   res.json({ status: 'ok', uptime: Math.round(process.uptime()) });
@@ -27,12 +31,16 @@ app.get('/api/health', (_req, res) => {
 app.use('/api/uploads', express.static(UPLOAD_DIR, { maxAge: '7d', immutable: true }));
 app.use('/api/categories', categoriesRouter);
 app.use('/api/products', productsRouter);
+app.use('/api/auth/forgot-password', resetLimiter);
+app.use('/api/auth/login', authLimiter);
+app.use('/api/auth/signup', authLimiter);
 app.use('/api/auth', authRouter);
+app.use('/api/orders/track', formLimiter);
 app.use('/api/orders', ordersRouter);
 app.use('/api/payments', paymentsRouter);
 app.use('/api/admin', adminRouter);
-app.use('/api/newsletter', newsletterRouter);
-app.use('/api/contact', contactRouter);
+app.use('/api/newsletter', formLimiter, newsletterRouter);
+app.use('/api/contact', formLimiter, contactRouter);
 
 const browserDist = path.join(__dirname, '..', '..', 'dist', 'gather-ecommerce', 'browser');
 if (fs.existsSync(browserDist)) {
