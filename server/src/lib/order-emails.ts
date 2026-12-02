@@ -26,20 +26,23 @@ function itemLines(order: OrderEmailDetails): { text: string; html: string } {
 }
 
 /** Looks up what an order email needs. Returns null if the order has nobody to email. */
-export function loadOrderEmailDetails(orderId: number): OrderEmailDetails | null {
-  const order = db
-    .prepare(
-      `SELECT o.id, o.currency, o.total, o.shipping_name AS name, COALESCE(o.guest_email, u.email) AS email
-       FROM orders o LEFT JOIN users u ON u.id = o.user_id WHERE o.id = ?`,
-    )
-    .get(orderId) as
-    | { id: number; currency: 'USD' | 'RWF'; total: number; name: string; email: string | null }
-    | undefined;
-  if (!order?.email) return null;
-  const items = db.prepare('SELECT name, qty FROM order_items WHERE order_id = ?').all(orderId) as {
+export async function loadOrderEmailDetails(orderId: number): Promise<OrderEmailDetails | null> {
+  const order = await db.get<{
+    id: number;
+    currency: 'USD' | 'RWF';
+    total: number;
     name: string;
-    qty: number;
-  }[];
+    email: string | null;
+  }>(
+    `SELECT o.id, o.currency, o.total, o.shipping_name AS name, COALESCE(o.guest_email, u.email) AS email
+     FROM orders o LEFT JOIN users u ON u.id = o.user_id WHERE o.id = $1`,
+    [orderId],
+  );
+  if (!order?.email) return null;
+  const items = await db.all<{ name: string; qty: number }>(
+    'SELECT name, qty FROM order_items WHERE order_id = $1',
+    [orderId],
+  );
   return { orderId: order.id, name: order.name, email: order.email, currency: order.currency, total: order.total, items };
 }
 

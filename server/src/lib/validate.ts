@@ -32,3 +32,11 @@ export function requireStrongPassword(body: Record<string, unknown>, field = 'pa
   }
   return value;
 }
+
+const MAX_ID = 2_147_483_647;
+
+/** Parses a numeric id from a URL or body. Returns null when it isn't a valid Postgres integer id. */
+export function parseId(value: unknown): number | null {
+  const id = typeof value === 'number' ? value : typeof value === 'string' && value.trim() ? Number(value) : NaN;
+  return Number.isSafeInteger(id) && id > 0 && id <= MAX_ID ? id : null;
+}

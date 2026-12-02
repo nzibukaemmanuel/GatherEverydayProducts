@@ -19,15 +19,14 @@ export function hashGuestOrderToken(token: string): string {
   return crypto.createHash('sha256').update(token).digest('hex');
 }
 
-export function findOrderAccessRecord(orderId: number): OrderAccessRecord | undefined {
-  return db
-    .prepare(
-      `SELECT o.id, o.user_id, o.guest_email, o.guest_access_token_hash, o.currency, o.status, o.total,
-        o.shipping_name, COALESCE(o.guest_email, u.email) AS customer_email
-       FROM orders o LEFT JOIN users u ON u.id = o.user_id
-       WHERE o.id = ?`,
-    )
-    .get(orderId) as OrderAccessRecord | undefined;
+export async function findOrderAccessRecord(orderId: number): Promise<OrderAccessRecord | undefined> {
+  return db.get<OrderAccessRecord>(
+    `SELECT o.id, o.user_id, o.guest_email, o.guest_access_token_hash, o.currency, o.status, o.total,
+       o.shipping_name, COALESCE(o.guest_email, u.email) AS customer_email
+     FROM orders o LEFT JOIN users u ON u.id = o.user_id
+     WHERE o.id = $1`,
+    [orderId],
+  );
 }
 
 export function assertOrderAccess(
