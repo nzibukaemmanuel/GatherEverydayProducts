@@ -1,10 +1,11 @@
 import crypto from 'node:crypto';
 import { Router } from 'express';
-import { db } from '../db';
+import { db, isUniqueViolation, transaction as runTransaction } from '../db';
 import { ApiError } from '../lib/errors';
 import { assertOrderAccess, findOrderAccessRecord } from '../lib/order-access';
 import { optionalAuth } from '../lib/auth';
 import { loadOrderEmailDetails, sendInBackground, sendOrderPaidEmail } from '../lib/order-emails';
+import { parseId } from '../lib/validate';
 
 export const paymentsRouter = Router();
 
@@ -28,6 +29,9 @@ interface PaypackTransaction {
   status: string;
   amount: number | string;
 }
+
+const ATTEMPT_COLUMNS =
+  'id, order_id, reference, checkout_url, currency, amount, status, provider_transaction_id';
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null;
@@ -106,13 +110,11 @@ async function callPaypack(
   return payload;
 }
 
-function getAttempt(reference: string): PaymentAttempt | undefined {
-  return db
-    .prepare(
-      `SELECT id, order_id, reference, checkout_url, currency, amount, status, provider_transaction_id
-       FROM payment_attempts WHERE reference = ? AND provider = 'paypack'`,
-    )
-    .get(reference) as PaymentAttempt | undefined;
+async function getAttempt(reference: string): Promise<PaymentAttempt | undefined> {
+  return db.get<PaymentAttempt>(
+    `SELECT ${ATTEMPT_COLUMNS} FROM payment_attempts WHERE reference = $1 AND provider = 'paypack'`,
+    [reference],
+  );
 }
 
 async function verifyProviderTransaction(reference: string): Promise<PaypackTransaction> {
@@ -127,78 +129,92 @@ async function verifyProviderTransaction(reference: string): Promise<PaypackTran
   return { ref: data.ref, status: data.status, amount: data.amount };
 }
 
-function applyVerifiedTransaction(
+async function applyVerifiedTransaction(
   attempt: PaymentAttempt,
-  transaction: PaypackTransaction,
-): PaymentStatus {
-  if (transaction.ref !== attempt.reference) {
+  providerTransaction: PaypackTransaction,
+): Promise<PaymentStatus> {
+  if (providerTransaction.ref !== attempt.reference) {
     throw new ApiError(400, 'The payment reference does not match this order.');
   }
 
-  return db.transaction(() => {
-    const currentAttempt = getAttempt(attempt.reference);
-    if (!currentAttempt) throw new ApiError(404, 'Payment attempt not found.');
-    if (currentAttempt.status !== 'pending') return currentAttempt.status;
+  const { status, paidOrderId } = await runTransaction(
+    async (tx): Promise<{ status: PaymentStatus; paidOrderId: number | null }> => {
+      // The row lock makes a webhook and a customer poll for the same payment take turns.
+      const currentAttempt = await tx.get<PaymentAttempt>(
+        `SELECT ${ATTEMPT_COLUMNS} FROM payment_attempts
+         WHERE reference = $1 AND provider = 'paypack' FOR UPDATE`,
+        [attempt.reference],
+      );
+      if (!currentAttempt) throw new ApiError(404, 'Payment attempt not found.');
+      if (currentAttempt.status !== 'pending') {
+        return { status: currentAttempt.status, paidOrderId: null };
+      }
 
-    const order = findOrderAccessRecord(currentAttempt.order_id);
-    if (!order) throw new ApiError(404, 'Order not found.');
-    if (order.currency !== currentAttempt.currency || order.total !== currentAttempt.amount) {
-      throw new ApiError(409, 'The order amount or currency no longer matches the payment.');
-    }
-    if (Number(transaction.amount) !== order.total) {
-      throw new ApiError(400, 'The verified payment amount does not match this order.');
-    }
+      const order = await findOrderAccessRecord(currentAttempt.order_id);
+      if (!order) throw new ApiError(404, 'Order not found.');
+      if (order.currency !== currentAttempt.currency || order.total !== currentAttempt.amount) {
+        throw new ApiError(409, 'The order amount or currency no longer matches the payment.');
+      }
+      if (Number(providerTransaction.amount) !== order.total) {
+        throw new ApiError(400, 'The verified payment amount does not match this order.');
+      }
 
-    if (transaction.status === 'successful') {
-      if (order.status !== 'pending') return currentAttempt.status;
+      if (providerTransaction.status === 'successful') {
+        if (order.status !== 'pending') return { status: currentAttempt.status, paidOrderId: null };
 
-      const attemptUpdate = db
-        .prepare(
+        const attemptUpdate = await tx.run(
           `UPDATE payment_attempts
-           SET status = 'successful', provider_transaction_id = ?, updated_at = datetime('now')
-           WHERE id = ? AND status = 'pending'`,
-        )
-        .run(transaction.ref, currentAttempt.id);
-      if (attemptUpdate.changes !== 1) {
-        return getAttempt(attempt.reference)?.status ?? 'pending';
-      }
+           SET status = 'successful', provider_transaction_id = $1, updated_at = now()
+           WHERE id = $2 AND status = 'pending'`,
+          [providerTransaction.ref, currentAttempt.id],
+        );
+        if (attemptUpdate !== 1) {
+          return { status: (await getAttempt(attempt.reference))?.status ?? 'pending', paidOrderId: null };
+        }
 
-      const orderUpdate = db
-        .prepare(
+        const orderUpdate = await tx.run(
           `UPDATE orders SET status = 'paid'
-           WHERE id = ? AND status = 'pending' AND currency = ? AND total = ?`,
-        )
-        .run(order.id, order.currency, order.total);
-      if (orderUpdate.changes !== 1) {
-        throw new ApiError(409, 'The order changed before the payment could be confirmed.');
+           WHERE id = $1 AND status = 'pending' AND currency = $2 AND total = $3`,
+          [order.id, order.currency, order.total],
+        );
+        if (orderUpdate !== 1) {
+          throw new ApiError(409, 'The order changed before the payment could be confirmed.');
+        }
+        return { status: 'successful', paidOrderId: order.id };
       }
-      queueMicrotask(() => {
-        const details = loadOrderEmailDetails(order.id);
+
+      if (providerTransaction.status === 'failed') {
+        await tx.run(
+          `UPDATE payment_attempts
+           SET status = 'failed', provider_transaction_id = $1, updated_at = now()
+           WHERE id = $2 AND status = 'pending'`,
+          [providerTransaction.ref, currentAttempt.id],
+        );
+        return { status: 'failed', paidOrderId: null };
+      }
+
+      return { status: 'pending', paidOrderId: null };
+    },
+  );
+
+  // Only after the payment is safely committed: email the customer, without blocking the response.
+  if (paidOrderId !== null) {
+    void loadOrderEmailDetails(paidOrderId)
+      .then((details) => {
         if (details) sendInBackground(sendOrderPaidEmail(details));
-      });
-      return 'successful';
-    }
-
-    if (transaction.status === 'failed') {
-      db.prepare(
-        `UPDATE payment_attempts
-         SET status = 'failed', provider_transaction_id = ?, updated_at = datetime('now')
-         WHERE id = ? AND status = 'pending'`,
-      ).run(transaction.ref, currentAttempt.id);
-      return 'failed';
-    }
-
-    return 'pending';
-  })();
+      })
+      .catch((error: unknown) => console.error('[email] could not prepare order confirmation', error));
+  }
+  return status;
 }
 
 paymentsRouter.post('/orders/:id/checkout', optionalAuth, async (req, res) => {
-  const orderId = Number(req.params.id);
-  if (!Number.isSafeInteger(orderId) || orderId <= 0) {
+  const orderId = parseId(req.params.id);
+  if (orderId === null) {
     throw new ApiError(400, 'Invalid order id.');
   }
 
-  const order = findOrderAccessRecord(orderId);
+  const order = await findOrderAccessRecord(orderId);
   if (!order) throw new ApiError(404, 'Order not found.');
   assertOrderAccess(req, order);
   if (order.status !== 'pending') {
@@ -211,14 +227,13 @@ paymentsRouter.post('/orders/:id/checkout', optionalAuth, async (req, res) => {
   const phone = normalizeRwandaPhone((req.body as { phone?: unknown } | undefined)?.phone);
 
   // A prompt is already waiting on the customer's phone: reuse it instead of charging twice.
-  const existingAttempt = db
-    .prepare(
-      `SELECT id, order_id, reference, checkout_url, currency, amount, status, provider_transaction_id
-       FROM payment_attempts
-       WHERE order_id = ? AND provider = 'paypack' AND status = 'pending'
-       ORDER BY id DESC LIMIT 1`,
-    )
-    .get(orderId) as PaymentAttempt | undefined;
+  const existingAttempt = await db.get<PaymentAttempt>(
+    `SELECT ${ATTEMPT_COLUMNS}
+     FROM payment_attempts
+     WHERE order_id = $1 AND provider = 'paypack' AND status = 'pending'
+     ORDER BY id DESC LIMIT 1`,
+    [orderId],
+  );
   if (existingAttempt) {
     if (existingAttempt.reference.startsWith('init-')) {
       throw new ApiError(409, 'Payment is already being initialized. Please retry shortly.');
@@ -230,12 +245,21 @@ paymentsRouter.post('/orders/:id/checkout', optionalAuth, async (req, res) => {
   requireCredentials();
   // Paypack assigns the real reference; use a placeholder until the request succeeds.
   const placeholder = `init-${orderId}-${crypto.randomUUID()}`;
-  const attempt = db
-    .prepare(
+  let attemptId: number;
+  try {
+    const inserted = await db.get<{ id: number }>(
       `INSERT INTO payment_attempts (order_id, provider, reference, currency, amount)
-       VALUES (?, 'paypack', ?, ?, ?)`,
-    )
-    .run(orderId, placeholder, order.currency, order.total);
+       VALUES ($1, 'paypack', $2, $3, $4) RETURNING id`,
+      [orderId, placeholder, order.currency, order.total],
+    );
+    attemptId = inserted!.id;
+  } catch (error) {
+    // The one-pending-attempt-per-order index caught a concurrent request.
+    if (isUniqueViolation(error)) {
+      throw new ApiError(409, 'Payment is already being initialized. Please retry shortly.');
+    }
+    throw error;
+  }
 
   try {
     const data = await callPaypack('/transactions/cashin', 'POST', {
@@ -246,14 +270,15 @@ paymentsRouter.post('/orders/:id/checkout', optionalAuth, async (req, res) => {
       throw new ApiError(502, 'Paypack did not return a payment reference.');
     }
 
-    db.prepare(
-      `UPDATE payment_attempts SET reference = ?, updated_at = datetime('now') WHERE id = ?`,
-    ).run(data.ref, Number(attempt.lastInsertRowid));
+    await db.run(`UPDATE payment_attempts SET reference = $1, updated_at = now() WHERE id = $2`, [
+      data.ref,
+      attemptId,
+    ]);
     res.status(201).json({ reference: data.ref });
   } catch (error) {
-    db.prepare(
-      `UPDATE payment_attempts SET status = 'failed', updated_at = datetime('now') WHERE id = ?`,
-    ).run(Number(attempt.lastInsertRowid));
+    await db.run(`UPDATE payment_attempts SET status = 'failed', updated_at = now() WHERE id = $1`, [
+      attemptId,
+    ]);
     throw error;
   }
 });
@@ -264,19 +289,19 @@ paymentsRouter.post('/paypack/verify', optionalAuth, async (req, res) => {
     throw new ApiError(400, 'A payment reference is required.');
   }
 
-  const attempt = getAttempt(reference);
+  const attempt = await getAttempt(reference);
   if (!attempt) throw new ApiError(404, 'Payment attempt not found.');
-  const order = findOrderAccessRecord(attempt.order_id);
+  const order = await findOrderAccessRecord(attempt.order_id);
   if (!order) throw new ApiError(404, 'Order not found.');
   assertOrderAccess(req, order);
 
   let paymentStatus: PaymentStatus = attempt.status;
   if (attempt.status === 'pending') {
-    const transaction = await verifyProviderTransaction(attempt.reference);
-    paymentStatus = applyVerifiedTransaction(attempt, transaction);
+    const providerTransaction = await verifyProviderTransaction(attempt.reference);
+    paymentStatus = await applyVerifiedTransaction(attempt, providerTransaction);
   }
 
-  const updatedOrder = findOrderAccessRecord(attempt.order_id);
+  const updatedOrder = await findOrderAccessRecord(attempt.order_id);
   if (!updatedOrder) throw new ApiError(404, 'Order not found.');
   res.json({
     orderId: updatedOrder.id,
@@ -294,10 +319,10 @@ paymentsRouter.post('/paypack/webhook', async (req, res) => {
     return;
   }
 
-  const attempt = getAttempt(data.ref);
+  const attempt = await getAttempt(data.ref);
   if (attempt?.status === 'pending') {
-    const transaction = await verifyProviderTransaction(attempt.reference);
-    applyVerifiedTransaction(attempt, transaction);
+    const providerTransaction = await verifyProviderTransaction(attempt.reference);
+    await applyVerifiedTransaction(attempt, providerTransaction);
   }
   res.sendStatus(200);
 });
