@@ -121,4 +121,12 @@ export const MIGRATIONS: Migration[] = [
       );
     `,
   },
+  {
+    id: 2,
+    name: 'product subcategory',
+    sql: `
+      ALTER TABLE products ADD COLUMN subcategory TEXT;
+      CREATE INDEX idx_products_subcategory ON products(subcategory);
+    `,
+  },
 ];

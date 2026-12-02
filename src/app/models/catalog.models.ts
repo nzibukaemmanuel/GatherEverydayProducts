@@ -33,4 +33,6 @@ export interface Product {
   stock?: number;
   /** category slug, present on products returned by the API */
   category?: string;
+  /** Optional sub-section within the category, e.g. "Cookware". */
+  subcategory?: string | null;
 }

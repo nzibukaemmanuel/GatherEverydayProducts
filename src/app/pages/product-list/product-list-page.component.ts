@@ -21,14 +21,19 @@ export class ProductListPageComponent implements OnInit {
   private readonly productsService = inject(ProductsService);
 
   ngOnInit(): void {
-    combineLatest([this.route.paramMap, this.route.data])
+    combineLatest([this.route.paramMap, this.route.data, this.route.queryParamMap])
       .pipe(
-        switchMap(([params, data]) => {
+        switchMap(([params, data, query]) => {
           this.loading = true;
           const slug = params.get('slug');
+          const subcategory = query.get('sub') ?? undefined;
           if (slug) {
-            this.heading = capitalize(slug);
-            return this.productsService.list({ category: slug });
+            this.heading = subcategory ? `${capitalize(slug)} · ${subcategory}` : capitalize(slug);
+            return this.productsService.list({ category: slug, subcategory });
+          }
+          if (subcategory) {
+            this.heading = subcategory;
+            return this.productsService.list({ subcategory });
           }
           if (data['badge']) {
             this.heading = 'New arrivals';

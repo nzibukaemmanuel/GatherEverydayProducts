@@ -26,14 +26,18 @@ export class SidebarMenuComponent {
     return section.categorySlug === 'new-arrivals' ? ['/new-arrivals'] : ['/category', section.categorySlug];
   }
 
-  /** Sections with no matching category just toggle their dropdown (or close the menu if they have no sub-links either). */
+  /** Where a sub-item leads: its category page, or the all-products page when the section has no category. */
+  subPath(section: MenuSection): string[] {
+    return section.categorySlug ? ['/category', section.categorySlug] : ['/products'];
+  }
+
+  /** A section with sub-items opens or closes its list; one without just navigates (or closes the menu). */
   onRowClick(section: MenuSection): void {
-    if (section.categorySlug) return;
-    if (!section.links?.length) {
+    if (section.links?.length) {
+      this.toggleExpand(section);
+    } else {
       this.close();
-      return;
     }
-    this.toggleExpand(section);
   }
 
   toggleExpand(section: MenuSection): void {

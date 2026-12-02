@@ -5,6 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { after, before, describe, it } from 'node:test';
 import { createTestDatabase, TestDatabase } from './test-helpers/test-db';
+import { MIGRATIONS } from './migrations';
 
 // 1x1 transparent PNG.
 const PNG = Buffer.from(
@@ -329,6 +330,6 @@ describe('API', () => {
   it('applies migrations only once', async () => {
     await dbModule.migrate();
     const rows = await dbModule.db.all('SELECT id FROM schema_migrations');
-    assert.equal(rows.length, 1);
+    assert.equal(rows.length, MIGRATIONS.length);
   });
 });

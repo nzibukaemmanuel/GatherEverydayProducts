@@ -10,7 +10,7 @@ export const productsRouter = Router();
 // Aliases are quoted because Postgres lowercases unquoted names.
 const PRODUCT_COLUMNS = `
   p.sku, p.name, p.description, p.price, p.price_rwf AS "priceRwf", p.icon, p.tint, p.badge, p.rating,
-  p.featured, p.stock, p.image_path AS "imageUrl", c.slug AS category
+  p.featured, p.stock, p.subcategory, p.image_path AS "imageUrl", c.slug AS category
 `;
 const PRODUCT_FROM = 'FROM products p JOIN categories c ON c.id = p.category_id';
 
@@ -21,12 +21,13 @@ async function findProduct(sku: string) {
 }
 
 productsRouter.get('/', async (req, res) => {
-  const { category, q, badge, featured } = req.query;
+  const { category, sub, q, badge, featured } = req.query;
   const clauses: string[] = [];
   const params: unknown[] = [];
   const bind = (value: unknown) => `$${params.push(value)}`;
 
   if (typeof category === 'string') clauses.push(`c.slug = ${bind(category)}`);
+  if (typeof sub === 'string' && sub) clauses.push(`p.subcategory = ${bind(sub)}`);
   if (typeof badge === 'string') clauses.push(`p.badge = ${bind(badge)}`);
   if (typeof featured === 'string') {
     clauses.push(`p.featured = ${bind(featured === 'true' || featured === '1' ? 1 : 0)}`);
@@ -101,6 +102,7 @@ interface ProductFields {
   name: string;
   description: string;
   badge: string | null;
+  subcategory: string | null;
   price: number;
   priceRwf: number;
   featured: number;
@@ -112,6 +114,7 @@ async function readProductFields(body: Record<string, unknown>): Promise<Product
   const name = textField(body, 'name', 120);
   const description = textField(body, 'description', 2000);
   const badge = textField(body, 'badge', 20, false) || null;
+  const subcategory = textField(body, 'subcategory', 60, false) || null;
   const price = priceField(body, 'price', false);
   const priceRwf = priceField(body, 'priceRwf', true);
   const featured = body.featured === 'true' || body.featured === '1' ? 1 : 0;
@@ -121,7 +124,7 @@ async function readProductFields(body: Record<string, unknown>): Promise<Product
     [textField(body, 'category', 60)],
   );
   if (!category) throw new ApiError(400, 'Choose a valid category.');
-  return { name, description, badge, price, priceRwf, featured, stock, category };
+  return { name, description, badge, subcategory, price, priceRwf, featured, stock, category };
 }
 
 productsRouter.post('/', requireAdmin, uploadPhoto, async (req, res) => {
@@ -139,8 +142,8 @@ productsRouter.post('/', requireAdmin, uploadPhoto, async (req, res) => {
       const next = `GT-${String((last?.n ?? 0) + 1).padStart(4, '0')}`;
       await tx.run(
         `INSERT INTO products (sku, name, description, price, price_rwf, icon, tint, badge, rating,
-                               category_id, featured, image_path, stock)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, 0, $9, $10, $11, $12)`,
+                               category_id, featured, image_path, stock, subcategory)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, 0, $9, $10, $11, $12, $13)`,
         [
           next,
           fields.name,
@@ -154,6 +157,7 @@ productsRouter.post('/', requireAdmin, uploadPhoto, async (req, res) => {
           fields.featured,
           imageUrl,
           fields.stock,
+          fields.subcategory,
         ],
       );
       return next;
@@ -180,8 +184,8 @@ productsRouter.put('/:sku', requireAdmin, uploadPhoto, async (req, res) => {
     await db.run(
       `UPDATE products SET name = $1, description = $2, badge = $3, price = $4, price_rwf = $5,
          featured = $6, stock = $7, category_id = $8, icon = $9, tint = $10,
-         image_path = COALESCE($11, image_path)
-       WHERE id = $12`,
+         image_path = COALESCE($11, image_path), subcategory = $12
+       WHERE id = $13`,
       [
         fields.name,
         fields.description,
@@ -194,6 +198,7 @@ productsRouter.put('/:sku', requireAdmin, uploadPhoto, async (req, res) => {
         fields.category.icon,
         fields.category.tint,
         newImage,
+        fields.subcategory,
         existing.id,
       ],
     );

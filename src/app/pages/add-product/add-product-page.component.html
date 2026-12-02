@@ -27,6 +27,15 @@
           <input id="badge" formControlName="badge" maxlength="20" placeholder="New" />
         </div>
       </div>
+      <div class="field">
+        <label for="subcategory">Sub-section (optional)</label>
+        <input id="subcategory" formControlName="subcategory" maxlength="60" list="subcategory-options" placeholder="e.g. Cookware" />
+        <datalist id="subcategory-options">
+          @for (option of subcategoryOptions; track option) {
+            <option [value]="option"></option>
+          }
+        </datalist>
+      </div>
     </div>
 
     <div class="panel">

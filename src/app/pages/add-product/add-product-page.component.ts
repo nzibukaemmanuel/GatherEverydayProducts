@@ -3,6 +3,7 @@ import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { ProductsService } from '../../core/products.service';
 import { Category } from '../../models/catalog.models';
+import { MENU_SECTIONS } from '../../data/menu.data';
 
 const MAX_IMAGE_BYTES = 3 * 1024 * 1024;
 const IMAGE_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
@@ -24,6 +25,8 @@ export class AddProductPageComponent implements OnInit, OnDestroy {
   currentImageUrl: string | null = null;
 
   categories: Category[] = [];
+  /** Every sub-section name from the site menu, offered as suggestions. */
+  readonly subcategoryOptions = MENU_SECTIONS.flatMap((section) => section.links ?? []);
   submitting = false;
   errorMessage: string | null = null;
   imageError: string | null = null;
@@ -37,6 +40,7 @@ export class AddProductPageComponent implements OnInit, OnDestroy {
     price: [null as number | null, [Validators.required, Validators.min(0.01)]],
     priceRwf: [null as number | null, [Validators.required, Validators.min(1)]],
     badge: ['', Validators.maxLength(20)],
+    subcategory: ['', Validators.maxLength(60)],
     stock: [0, [Validators.required, Validators.min(0), Validators.pattern(/^\d+$/)]],
     featured: [false],
   });
@@ -54,6 +58,7 @@ export class AddProductPageComponent implements OnInit, OnDestroy {
             price: product.price,
             priceRwf: product.priceRwf,
             badge: product.badge ?? '',
+            subcategory: product.subcategory ?? '',
             stock: product.stock ?? 0,
             featured: !!(product as { featured?: number }).featured,
           });
@@ -105,6 +110,7 @@ export class AddProductPageComponent implements OnInit, OnDestroy {
     data.append('price', String(value.price));
     data.append('priceRwf', String(value.priceRwf));
     data.append('badge', value.badge);
+    data.append('subcategory', value.subcategory);
     data.append('stock', String(value.stock));
     data.append('featured', String(value.featured));
     if (this.imageFile) data.append('image', this.imageFile);

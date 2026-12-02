@@ -6,6 +6,7 @@ import { Category, Product } from '../models/catalog.models';
 
 export interface ProductFilter {
   category?: string;
+  subcategory?: string;
   q?: string;
   badge?: string;
   featured?: boolean;
@@ -18,6 +19,7 @@ export class ProductsService {
   list(filter: ProductFilter = {}): Observable<Product[]> {
     let params = new HttpParams();
     if (filter.category) params = params.set('category', filter.category);
+    if (filter.subcategory) params = params.set('sub', filter.subcategory);
     if (filter.q) params = params.set('q', filter.q);
     if (filter.badge) params = params.set('badge', filter.badge);
     if (filter.featured !== undefined) params = params.set('featured', String(filter.featured));
