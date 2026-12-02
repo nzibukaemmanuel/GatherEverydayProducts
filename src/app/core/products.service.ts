@@ -32,6 +32,14 @@ export class ProductsService {
     return this.http.post<Product>(`${environment.apiUrl}/products`, data);
   }
 
+  update(sku: string, data: FormData): Observable<Product> {
+    return this.http.put<Product>(, data);
+  }
+
+  remove(sku: string): Observable<void> {
+    return this.http.delete<void>();
+  }
+
   listCategories():Observable<Category[]> {
     return this.http.get<Category[]>(`${environment.apiUrl}/categories`);
   }
