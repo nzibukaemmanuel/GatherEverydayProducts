@@ -1,0 +1,37 @@
+<section class="wrap page">
+  <h1>Contact us</h1>
+  <p class="lede">Questions about an order, a product or a studio? Send us a note and we'll reply by email.</p>
+
+  <form class="card-panel" [formGroup]="form" (ngSubmit)="submit()" novalidate>
+    <div class="form-field">
+      <label for="name">Name</label>
+      <input id="name" formControlName="name" autocomplete="name" maxlength="100" />
+      @if (form.controls.name.touched && form.controls.name.invalid) {
+        <p class="form-error">Tell us your name.</p>
+      }
+    </div>
+    <div class="form-field">
+      <label for="email">Email</label>
+      <input id="email" type="email" formControlName="email" autocomplete="email" />
+      @if (form.controls.email.touched && form.controls.email.invalid) {
+        <p class="form-error">Enter a valid email address.</p>
+      }
+    </div>
+    <div class="form-field">
+      <label for="message">Message</label>
+      <textarea id="message" rows="6" formControlName="message" maxlength="3000"></textarea>
+      @if (form.controls.message.touched && form.controls.message.invalid) {
+        <p class="form-error">Write at least 10 characters.</p>
+      }
+    </div>
+    @if (errorMessage) {
+      <p class="form-error" role="alert">{{ errorMessage }}</p>
+    }
+    @if (successMessage) {
+      <p class="form-success" role="status">{{ successMessage }}</p>
+    }
+    <button type="submit" class="btn btn-primary" [disabled]="sending">
+      {{ sending ? 'Sending…' : 'Send message' }}
+    </button>
+  </form>
+</section>
