@@ -1,3 +1,4 @@
+import { DatePipe } from '@angular/common';
 import { Component, inject, OnDestroy, OnInit } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { ActivatedRoute, RouterLink } from '@angular/router';
@@ -11,7 +12,7 @@ const MAX_POLLS = 45; // about 3 minutes for the customer to approve the prompt
 
 @Component({
     selector: 'app-order-confirmation-page',
-    imports: [RouterLink, IconComponent, FormsModule],
+    imports: [RouterLink, IconComponent, FormsModule, DatePipe],
     templateUrl: './order-confirmation-page.component.html',
     styleUrl: './order-confirmation-page.component.css'
 })
@@ -27,6 +28,7 @@ export class OrderConfirmationPageComponent implements OnInit, OnDestroy {
   paymentStatus: PaymentVerification['paymentStatus'] | null = null;
   paymentError: string | null = null;
   retryingPayment = false;
+  cancelling = false;
   retryPhone = '';
 
   ngOnInit(): void {
@@ -74,6 +76,24 @@ export class OrderConfirmationPageComponent implements OnInit, OnDestroy {
       error: (err) => {
         this.retryingPayment = false;
         this.paymentError = err.error?.message || 'Could not start the payment. Please try again.';
+      },
+    });
+  }
+
+  cancelOrder(): void {
+    if (!this.order || this.order.status !== 'pending' || this.cancelling) return;
+    if (!confirm('Cancel this order? Nothing has been charged.')) return;
+    this.cancelling = true;
+    this.paymentError = null;
+    this.stopPolling();
+    this.ordersService.cancel(this.order.id).subscribe({
+      next: (order) => {
+        this.cancelling = false;
+        this.order = order;
+      },
+      error: (err) => {
+        this.cancelling = false;
+        this.paymentError = err.error?.message || 'Could not cancel the order. Please try again.';
       },
     });
   }

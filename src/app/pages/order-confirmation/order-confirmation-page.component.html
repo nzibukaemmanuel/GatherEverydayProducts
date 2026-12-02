@@ -67,6 +67,24 @@
       </div>
     </div>
 
+    @if (order.status === 'paid') {
+      <div class="panel">
+        <h2>Delivery</h2>
+        <p>
+          @if (order.fulfillment_status === 'delivered') {
+            Delivered.
+          } @else if (order.fulfillment_status === 'shipped') {
+            On its way — shipped {{ order.shipped_at + 'Z' | date: 'mediumDate' }}.
+          } @else {
+            We're preparing your order. You'll get an email when it ships.
+          }
+          @if (order.tracking_note) {
+            <br /><strong>Note:</strong> {{ order.tracking_note }}
+          }
+        </p>
+      </div>
+    }
+
     <div class="panel">
       <h2>Shipping to</h2>
       <p>
@@ -87,6 +105,9 @@
         (click)="retryPayment()"
       >
         {{ retryingPayment ? 'Sending prompt…' : 'Retry payment' }}
+      </button>
+      <button class="btn btn-ghost" type="button" [disabled]="cancelling" (click)="cancelOrder()">
+        {{ cancelling ? 'Cancelling…' : 'Cancel order' }}
       </button>
     }
     <a class="btn btn-ghost" routerLink="/products">Continue shopping</a>
