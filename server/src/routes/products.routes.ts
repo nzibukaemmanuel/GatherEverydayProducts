@@ -142,3 +142,52 @@ productsRouter.post('/', requireAdmin, uploadPhoto, (req, res) => {
     throw error;
   }
 });
+
+productsRouter.put('/:sku', requireAdmin, uploadPhoto, (req, res) => {
+  const existing = db.prepare('SELECT id, image_path FROM products WHERE sku = ?').get(req.params.sku) as
+    | { id: number; image_path: string | null }
+    | undefined;
+  if (!existing) throw new ApiError(404, 'Product not found.');
+
+  const body = (req.body ?? {}) as Record<string, unknown>;
+  const name = textField(body, 'name', 120);
+  const description = textField(body, 'description', 2000);
+  const badge = textField(body, 'badge', 20, false) || null;
+  const price = priceField(body, 'price', false);
+  const priceRwf = priceField(body, 'priceRwf', true);
+  const featured = body.featured === 'true' || body.featured === '1' ? 1 : 0;
+  const stock = stockField(body);
+  const category = db
+    .prepare('SELECT id, icon, tint FROM categories WHERE slug = ?')
+    .get(textField(body, 'category', 60)) as { id: number; icon: string; tint: string } | undefined;
+  if (!category) throw new ApiError(400, 'Choose a valid category.');
+
+  const newImage = req.file ? saveProductImage(req.file) : null;
+  try {
+    db.prepare(
+      `UPDATE products SET name = ?, description = ?, badge = ?, price = ?, price_rwf = ?, featured = ?,
+         stock = ?, category_id = ?, icon = ?, tint = ?, image_path = COALESCE(?, image_path)
+       WHERE id = ?`,
+    ).run(name, description, badge, price, priceRwf, featured, stock, category.id, category.icon, category.tint, newImage, existing.id);
+  } catch (error) {
+    if (newImage) removeProductImage(newImage);
+    throw error;
+  }
+  if (newImage && existing.image_path) removeProductImage(existing.image_path);
+
+  res.json(
+    db
+      .prepare(`SELECT ${PRODUCT_COLUMNS} FROM products p JOIN categories c ON c.id = p.category_id WHERE p.sku = ?`)
+      .get(req.params.sku),
+  );
+});
+
+productsRouter.delete('/:sku', requireAdmin, (req, res) => {
+  const existing = db.prepare('SELECT id, image_path FROM products WHERE sku = ?').get(req.params.sku) as
+    | { id: number; image_path: string | null }
+    | undefined;
+  if (!existing) throw new ApiError(404, 'Product not found.');
+  db.prepare('DELETE FROM products WHERE id = ?').run(existing.id);
+  if (existing.image_path) removeProductImage(existing.image_path);
+  res.status(204).end();
+});
