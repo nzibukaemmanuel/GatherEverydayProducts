@@ -38,6 +38,19 @@ export class AuthService {
       .pipe(tap((response) => this.persist(response)));
   }
 
+  updateProfile(name: string): Observable<AuthResponse> {
+    return this.http
+      .put<AuthResponse>(`${environment.apiUrl}/auth/me`, { name })
+      .pipe(tap((response) => this.persist(response)));
+  }
+
+  changePassword(currentPassword: string, newPassword: string): Observable<{ message: string }> {
+    return this.http.post<{ message: string }>(`${environment.apiUrl}/auth/change-password`, {
+      currentPassword,
+      newPassword,
+    });
+  }
+
   logout(): void {
     localStorage.removeItem(STORAGE_KEY);
     this.userSubject.next(null);
