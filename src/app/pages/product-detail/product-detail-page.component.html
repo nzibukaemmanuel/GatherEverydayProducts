@@ -31,6 +31,12 @@
       <p class="description">{{ product.description }}</p>
       <div class="price">{{ currencyService.formatProduct(product.price, product.priceRwf) }}</div>
 
+      @if (soldOut) {
+        <p class="stock stock--out">Sold out</p>
+      } @else if (lowStock) {
+        <p class="stock stock--low">Only {{ product.stock }} left</p>
+      }
+
       <div class="qty-row">
         <div class="stepper">
           <button type="button" aria-label="Decrease quantity" (click)="changeQty(-1)">
@@ -41,7 +47,9 @@
             <app-icon name="plus" [size]="14"></app-icon>
           </button>
         </div>
-        <button type="button" class="btn btn-accent" (click)="addToCart()">Add to cart</button>
+        <button type="button" class="btn btn-accent" [disabled]="soldOut" (click)="addToCart()">
+          {{ soldOut ? 'Sold out' : 'Add to cart' }}
+        </button>
       </div>
     </div>
   </section>

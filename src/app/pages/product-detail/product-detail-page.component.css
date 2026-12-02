@@ -156,3 +156,15 @@
 .badge {
   z-index: 1;
 }
+
+.stock {
+  font-size: 13px;
+  font-weight: 600;
+  margin: 0 0 14px;
+}
+.stock--low {
+  color: var(--accent-deep);
+}
+.stock--out {
+  color: var(--error);
+}

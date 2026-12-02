@@ -52,12 +52,22 @@ export class ProductDetailPageComponent implements OnInit {
     return [0, 1, 2].map((i) => i < rating);
   }
 
+  get soldOut(): boolean {
+    return this.product?.stock === 0;
+  }
+
+  get lowStock(): boolean {
+    const stock = this.product?.stock ?? Infinity;
+    return stock > 0 && stock <= 5;
+  }
+
   changeQty(delta: number): void {
-    this.qty = Math.max(1, this.qty + delta);
+    const max = this.product?.stock ?? Infinity;
+    this.qty = Math.min(Math.max(1, this.qty + delta), Math.max(1, max));
   }
 
   addToCart(): void {
-    if (!this.product) return;
+    if (!this.product || this.soldOut) return;
     this.cartService.add(this.product, this.qty);
     this.cartDrawer.open();
   }
