@@ -5,6 +5,7 @@ import { ApiError } from '../lib/errors';
 import { requireEmail, requireString } from '../lib/validate';
 import { optionalAuth, requireAuth } from '../lib/auth';
 import { assertOrderAccess, hashGuestOrderToken } from '../lib/order-access';
+import { cancelPendingOrder } from '../lib/order-cancel';
 import { orderTotals } from '../lib/pricing';
 import { reserveStock } from '../lib/stock';
 
@@ -153,6 +154,21 @@ ordersRouter.get('/:id', optionalAuth, (req, res) => {
   assertOrderAccess(req, order);
 
   const { guest_access_token_hash: _tokenHash, ...safeOrder } = order;
+  res.json(safeOrder);
+});
+
+ordersRouter.post('/:id/cancel', optionalAuth, (req, res) => {
+  const orderId = Number(req.params.id);
+  if (!Number.isSafeInteger(orderId) || orderId <= 0) {
+    throw new ApiError(400, 'Invalid order id.');
+  }
+  const order = loadOrder(orderId);
+  if (!order) throw new ApiError(404, 'Order not found.');
+  assertOrderAccess(req, order);
+  if (!cancelPendingOrder(orderId)) {
+    throw new ApiError(409, 'Only orders awaiting payment can be cancelled.');
+  }
+  const { guest_access_token_hash: _tokenHash, ...safeOrder } = loadOrder(orderId)!;
   res.json(safeOrder);
 });
 
