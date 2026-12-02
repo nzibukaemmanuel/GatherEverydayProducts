@@ -1,6 +1,6 @@
-import crypto from 'crypto';
+import crypto from 'node:crypto';
 import { Router } from 'express';
-import { db } from '../db';
+import { db, isUniqueViolation, transaction } from '../db';
 import { ApiError } from '../lib/errors';
 import { requireEmail, requireStrongPassword, requireString } from '../lib/validate';
 import { hashPassword, isAdminEmail, requireAuth, signToken, verifyPassword } from '../lib/auth';
@@ -20,38 +20,47 @@ interface UserRow {
 interface PasswordResetRow {
   id: number;
   user_id: number;
-  expires_at: string;
+  expires_at: Date;
 }
 
 function hashResetToken(token: string): string {
   return crypto.createHash('sha256').update(token).digest('hex');
 }
 
-authRouter.post('/signup', (req, res) => {
+authRouter.post('/signup', async (req, res) => {
   const name = requireString(req.body, 'name');
   const email = requireEmail(req.body);
   const password = requireStrongPassword(req.body);
 
-  const existing = db.prepare('SELECT id FROM users WHERE email = ?').get(email);
+  const existing = await db.get('SELECT id FROM users WHERE email = $1', [email]);
   if (existing) {
     throw new ApiError(409, 'An account with that email already exists.');
   }
 
-  const { lastInsertRowid } = db
-    .prepare('INSERT INTO users (name, email, password_hash) VALUES (?, ?, ?)')
-    .run(name, email, hashPassword(password));
+  let id: number;
+  try {
+    const created = await db.get<{ id: number }>(
+      'INSERT INTO users (name, email, password_hash) VALUES ($1, $2, $3) RETURNING id',
+      [name, email, hashPassword(password)],
+    );
+    id = created!.id;
+  } catch (error) {
+    // Two sign-ups with the same email raced past the check above.
+    if (isUniqueViolation(error)) throw new ApiError(409, 'An account with that email already exists.');
+    throw error;
+  }
 
-  const user = { id: Number(lastInsertRowid), name, email, isAdmin: isAdminEmail(email) };
+  const user = { id, name, email, isAdmin: isAdminEmail(email) };
   res.status(201).json({ token: signToken(user), user });
 });
 
-authRouter.post('/login', (req, res) => {
+authRouter.post('/login', async (req, res) => {
   const email = requireEmail(req.body);
   const password = requireString(req.body, 'password');
 
-  const row = db.prepare('SELECT id, name, email, password_hash FROM users WHERE email = ?').get(email) as
-    | UserRow
-    | undefined;
+  const row = await db.get<UserRow>('SELECT id, name, email, password_hash FROM users WHERE email = $1', [
+    email,
+  ]);
 
   if (!row || !verifyPassword(password, row.password_hash)) {
     throw new ApiError(401, 'Incorrect email or password.');
@@ -65,81 +74,86 @@ authRouter.get('/me', requireAuth, (req, res) => {
   res.json({ user: { ...req.user, isAdmin: isAdminEmail(req.user!.email) } });
 });
 
-authRouter.put('/me', requireAuth, (req, res) => {
+authRouter.put('/me', requireAuth, async (req, res) => {
   const name = requireString(req.body ?? {}, 'name');
   if (name.length > 100) throw new ApiError(400, 'Name must be at most 100 characters.');
-  db.prepare('UPDATE users SET name = ? WHERE id = ?').run(name, req.user!.id);
+  await db.run('UPDATE users SET name = $1 WHERE id = $2', [name, req.user!.id]);
   const user = { id: req.user!.id, name, email: req.user!.email, isAdmin: isAdminEmail(req.user!.email) };
   res.json({ token: signToken(user), user });
 });
 
-authRouter.post('/change-password', requireAuth, (req, res) => {
+authRouter.post('/change-password', requireAuth, async (req, res) => {
   const body = (req.body ?? {}) as Record<string, unknown>;
   const currentPassword = requireString(body, 'currentPassword');
   const newPassword = requireStrongPassword(body, 'newPassword');
 
-  const row = db.prepare('SELECT password_hash FROM users WHERE id = ?').get(req.user!.id) as
-    | { password_hash: string }
-    | undefined;
+  const row = await db.get<{ password_hash: string }>('SELECT password_hash FROM users WHERE id = $1', [
+    req.user!.id,
+  ]);
   if (!row || !verifyPassword(currentPassword, row.password_hash)) {
     throw new ApiError(400, 'Your current password is incorrect.');
   }
-  db.prepare('UPDATE users SET password_hash = ? WHERE id = ?').run(hashPassword(newPassword), req.user!.id);
+  await db.run('UPDATE users SET password_hash = $1 WHERE id = $2', [
+    hashPassword(newPassword),
+    req.user!.id,
+  ]);
   res.json({ message: 'Password updated.' });
 });
 
-authRouter.post('/forgot-password', async (req, res, next) => {
-  try {
-    const email = requireEmail(req.body);
+authRouter.post('/forgot-password', async (req, res) => {
+  const email = requireEmail(req.body);
 
-    const user = db.prepare('SELECT id FROM users WHERE email = ?').get(email) as
-      | { id: number }
-      | undefined;
+  const user = await db.get<{ id: number }>('SELECT id FROM users WHERE email = $1', [email]);
 
-    if (user) {
-      const token = crypto.randomBytes(32).toString('hex');
-      const expiresAt = new Date(Date.now() + RESET_TOKEN_TTL_MS).toISOString();
+  if (user) {
+    const token = crypto.randomBytes(32).toString('hex');
+    const expiresAt = new Date(Date.now() + RESET_TOKEN_TTL_MS);
 
-      db.prepare('DELETE FROM password_resets WHERE user_id = ?').run(user.id);
-      db.prepare(
-        'INSERT INTO password_resets (user_id, token_hash, expires_at) VALUES (?, ?, ?)',
-      ).run(user.id, hashResetToken(token), expiresAt);
+    await transaction(async (tx) => {
+      await tx.run('DELETE FROM password_resets WHERE user_id = $1', [user.id]);
+      await tx.run('INSERT INTO password_resets (user_id, token_hash, expires_at) VALUES ($1, $2, $3)', [
+        user.id,
+        hashResetToken(token),
+        expiresAt,
+      ]);
+    });
 
-      const origin = process.env.APP_URL || req.headers.origin || `http://localhost:${process.env.PORT || 3000}`;
-      await sendPasswordResetEmail(email, `${origin}/reset-password?token=${token}`);
-    }
-
-    res.json({ message: "If an account exists for that email, we've sent a reset link." });
-  } catch (err) {
-    next(err);
+    const origin = process.env.APP_URL || req.headers.origin || `http://localhost:${process.env.PORT || 3000}`;
+    await sendPasswordResetEmail(email, `${origin}/reset-password?token=${token}`);
   }
+
+  res.json({ message: "If an account exists for that email, we've sent a reset link." });
 });
 
-authRouter.get('/reset-password/validate', (req, res) => {
+authRouter.get('/reset-password/validate', async (req, res) => {
   const token = typeof req.query.token === 'string' ? req.query.token : '';
   const row = token
-    ? (db
-        .prepare('SELECT id, user_id, expires_at FROM password_resets WHERE token_hash = ?')
-        .get(hashResetToken(token)) as PasswordResetRow | undefined)
+    ? await db.get<PasswordResetRow>(
+        'SELECT id, user_id, expires_at FROM password_resets WHERE token_hash = $1',
+        [hashResetToken(token)],
+      )
     : undefined;
 
-  res.json({ valid: !!row && new Date(row.expires_at).getTime() > Date.now() });
+  res.json({ valid: !!row && row.expires_at.getTime() > Date.now() });
 });
 
-authRouter.post('/reset-password', (req, res) => {
+authRouter.post('/reset-password', async (req, res) => {
   const token = requireString(req.body, 'token');
   const password = requireStrongPassword(req.body);
 
-  const row = db
-    .prepare('SELECT id, user_id, expires_at FROM password_resets WHERE token_hash = ?')
-    .get(hashResetToken(token)) as PasswordResetRow | undefined;
+  const row = await db.get<PasswordResetRow>(
+    'SELECT id, user_id, expires_at FROM password_resets WHERE token_hash = $1',
+    [hashResetToken(token)],
+  );
 
-  if (!row || new Date(row.expires_at).getTime() < Date.now()) {
+  if (!row || row.expires_at.getTime() < Date.now()) {
     throw new ApiError(400, 'This reset link is invalid or has expired.');
   }
 
-  db.prepare('UPDATE users SET password_hash = ? WHERE id = ?').run(hashPassword(password), row.user_id);
-  db.prepare('DELETE FROM password_resets WHERE id = ?').run(row.id);
+  await transaction(async (tx) => {
+    await tx.run('UPDATE users SET password_hash = $1 WHERE id = $2', [hashPassword(password), row.user_id]);
+    await tx.run('DELETE FROM password_resets WHERE id = $1', [row.id]);
+  });
 
   res.json({ message: 'Password updated.' });
 });
