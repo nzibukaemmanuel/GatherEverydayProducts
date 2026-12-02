@@ -4,6 +4,7 @@ import { db } from '../db';
 import { ApiError } from '../lib/errors';
 import { assertOrderAccess, findOrderAccessRecord } from '../lib/order-access';
 import { optionalAuth } from '../lib/auth';
+import { loadOrderEmailDetails, sendInBackground, sendOrderPaidEmail } from '../lib/order-emails';
 
 export const paymentsRouter = Router();
 
@@ -171,6 +172,10 @@ function applyVerifiedTransaction(
       if (orderUpdate.changes !== 1) {
         throw new ApiError(409, 'The order changed before the payment could be confirmed.');
       }
+      queueMicrotask(() => {
+        const details = loadOrderEmailDetails(order.id);
+        if (details) sendInBackground(sendOrderPaidEmail(details));
+      });
       return 'successful';
     }
 
