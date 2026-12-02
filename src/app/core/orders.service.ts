@@ -47,6 +47,9 @@ export interface Order {
   shipping_postal: string;
   shipping_country: string;
   created_at: string;
+  fulfillment_status: 'processing' | 'shipped' | 'delivered';
+  shipped_at: string | null;
+  tracking_note: string | null;
   items: OrderItem[];
 }
 
@@ -78,6 +81,24 @@ export class OrdersService {
     return this.http.get<Order>(`${environment.apiUrl}/orders/${id}`, {
       headers: this.guestTokenHeaders(id),
     });
+  }
+
+  /** The signed-in customer's own orders, newest first. */
+  listMine(): Observable<Order[]> {
+    return this.http.get<Order[]>(`${environment.apiUrl}/orders`);
+  }
+
+  /** Looks an order up by its number and the email it was placed with. */
+  track(orderId: number | string, email: string): Observable<Order> {
+    return this.http.post<Order>(`${environment.apiUrl}/orders/track`, { orderId, email });
+  }
+
+  cancel(id: number | string): Observable<Order> {
+    return this.http.post<Order>(
+      `${environment.apiUrl}/orders/${id}/cancel`,
+      {},
+      { headers: this.guestTokenHeaders(id) },
+    );
   }
 
   startPayment(id: number | string, phone: string): Observable<{ reference: string }> {
