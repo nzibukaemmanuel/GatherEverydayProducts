@@ -13,10 +13,10 @@ export function logConfigWarnings(): void {
   if (production && !process.env.APP_URL) {
     warn('APP_URL is not set: emailed links fall back to the request origin and CORS is open to any site.');
   }
-  if (production && !process.env.DATA_DIR && !process.env.DB_PATH) {
-    warn('DATA_DIR is not set: the database lives inside the container and is lost on redeploy unless a volume is mounted there.');
+  if (production && !process.env.S3_BUCKET) {
+    warn('S3_BUCKET is not set: product photos are stored on local disk and are lost on redeploy.');
   }
-  if (production && !process.env.UPLOAD_DIR) {
-    warn('UPLOAD_DIR is not set: product photos are lost on redeploy unless a volume is mounted there.');
+  if (process.env.S3_BUCKET && !process.env.S3_PUBLIC_URL && !process.env.S3_ENDPOINT && !process.env.S3_REGION) {
+    warn('S3_REGION (or S3_PUBLIC_URL) is not set: photo URLs may be wrong.');
   }
 }
