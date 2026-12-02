@@ -1,8 +1,6 @@
-# Fly.io: `fly launch --no-deploy --copy-config`, then:
-#   fly volumes create gather_data --size 1
-#   fly secrets set JWT_SECRET=... APP_URL=https://<app>.fly.dev ADMIN_EMAILS=... (see DEPLOYMENT.md)
-#   fly deploy
-# SQLite lives on the volume, so run exactly one machine.
+# Fly.io: `fly launch --no-deploy --copy-config`, create a Postgres database and an S3-compatible
+# bucket (see DEPLOYMENT.md), set the secrets, then `fly deploy`. The app is stateless, so you can
+# run as many machines as you like.
 app = "gather-everyday-products"
 primary_region = "jnb"
 
@@ -11,12 +9,6 @@ primary_region = "jnb"
 
 [env]
   PORT = "3000"
-  DATA_DIR = "/data"
-  UPLOAD_DIR = "/data/uploads"
-
-[mounts]
-  source = "gather_data"
-  destination = "/data"
 
 [http_service]
   internal_port = 3000
@@ -30,7 +22,7 @@ primary_region = "jnb"
     path = "/api/health"
     interval = "30s"
     timeout = "5s"
-    grace_period = "15s"
+    grace_period = "20s"
 
 [[vm]]
   size = "shared-cpu-1x"
