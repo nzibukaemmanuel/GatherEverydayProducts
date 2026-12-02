@@ -3,7 +3,7 @@ import { Router } from 'express';
 import { db } from '../db';
 import { ApiError } from '../lib/errors';
 import { requireEmail, requireString } from '../lib/validate';
-import { optionalAuth } from '../lib/auth';
+import { optionalAuth, requireAuth } from '../lib/auth';
 import { assertOrderAccess, hashGuestOrderToken } from '../lib/order-access';
 import { orderTotals } from '../lib/pricing';
 import { reserveStock } from '../lib/stock';
@@ -110,6 +110,17 @@ ordersRouter.post('/', optionalAuth, (req, res) => {
   if (!createdOrder) throw new ApiError(500, 'The order could not be loaded after creation.');
   const { guest_access_token_hash: _tokenHash, ...safeOrder } = createdOrder;
   res.status(201).json({ ...safeOrder, ...(guestAccessToken ? { guestAccessToken } : {}) });
+});
+
+ordersRouter.get('/', requireAuth, (req, res) => {
+  const ids = db
+    .prepare('SELECT id FROM orders WHERE user_id = ? ORDER BY id DESC')
+    .all(req.user!.id) as { id: number }[];
+  const orders = ids.map(({ id }) => {
+    const { guest_access_token_hash: _tokenHash, ...order } = loadOrder(id)!;
+    return order;
+  });
+  res.json(orders);
 });
 
 ordersRouter.get('/:id', optionalAuth, (req, res) => {
