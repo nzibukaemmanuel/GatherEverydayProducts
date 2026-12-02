@@ -161,7 +161,20 @@ if (!orderColumns.some((column) => column.name === 'currency')) {
   db.exec("ALTER TABLE orders ADD COLUMN currency TEXT NOT NULL DEFAULT 'USD'");
 }
 
-const categoryCount = (db.prepare('SELECT COUNT(*) AS n FROM categories').get() as { n: number }).n;
+if (!orderColumns.some((column) => column.name === 'fulfillment_status')) {
+  db.exec(
+    `ALTER TABLE orders ADD COLUMN fulfillment_status TEXT NOT NULL DEFAULT 'processing'
+       CHECK (fulfillment_status IN ('processing','shipped','delivered'))`,
+  );
+}
+if (!orderColumns.some((column) => column.name === 'shipped_at')) {
+  db.exec('ALTER TABLE orders ADD COLUMN shipped_at TEXT');
+}
+if (!orderColumns.some((column) => column.name === 'tracking_note')) {
+  db.exec('ALTER TABLE orders ADD COLUMN tracking_note TEXT');
+}
+
+const categoryCount =(db.prepare('SELECT COUNT(*) AS n FROM categories').get() as { n: number }).n;
 
 if (categoryCount === 0) {
   const insertCategory = db.prepare(
