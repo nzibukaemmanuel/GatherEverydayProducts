@@ -13,6 +13,8 @@ import { AccountSettingsPageComponent } from './pages/account-settings/account-s
 import { TrackOrderPageComponent } from './pages/track-order/track-order-page.component';
 import { AdminOrdersPageComponent } from './pages/admin-orders/admin-orders-page.component';
 import { AdminProductsPageComponent } from './pages/admin-products/admin-products-page.component';
+import { ContactPageComponent } from './pages/contact/contact-page.component';
+import { InfoPageComponent } from './pages/info/info-page.component';
 import { MyOrdersPageComponent } from './pages/my-orders/my-orders-page.component';
 
 export const routes: Routes = [
@@ -29,6 +31,12 @@ export const routes: Routes = [
   { path: 'product/:sku', component: ProductDetailPageComponent },
   { path: 'search', component: SearchPageComponent },
   { path: 'track-order', component: TrackOrderPageComponent },
+  { path: 'contact', component: ContactPageComponent },
+  { path: 'shipping-returns', component: InfoPageComponent, data: { slug: 'shipping-returns' } },
+  { path: 'faq', component: InfoPageComponent, data: { slug: 'faq' } },
+  { path: 'privacy', component: InfoPageComponent, data: { slug: 'privacy' } },
+  { path: 'terms', component: InfoPageComponent, data: { slug: 'terms' } },
+  { path: 'about', component: InfoPageComponent, data: { slug: 'about' } },
   { path: 'checkout', component: CheckoutPageComponent },
   { path: 'reset-password', component: HomePageComponent },
   { path: 'order-confirmation/:id', component: OrderConfirmationPageComponent },
