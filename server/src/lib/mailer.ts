@@ -24,6 +24,16 @@ function getTransporter(): Transporter | null {
   return transporter;
 }
 
+/** Sends an email, or logs it to the console when SMTP is not configured. */
+export async function sendMail(to: string, subject: string, text: string, html: string): Promise<void> {
+  const client = getTransporter();
+  if (!client) {
+    console.log(`[email] to ${to}: ${subject}\n${text}`);
+    return;
+  }
+  await client.sendMail({ from: process.env.MAIL_FROM || process.env.SMTP_USER, to, subject, text, html });
+}
+
 export async function sendPasswordResetEmail(email: string, resetUrl: string): Promise<void> {
   const client = getTransporter();
   if (!client) {
