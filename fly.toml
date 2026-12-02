@@ -1,0 +1,37 @@
+# Fly.io: `fly launch --no-deploy --copy-config`, then:
+#   fly volumes create gather_data --size 1
+#   fly secrets set JWT_SECRET=... APP_URL=https://<app>.fly.dev ADMIN_EMAILS=... (see DEPLOYMENT.md)
+#   fly deploy
+# SQLite lives on the volume, so run exactly one machine.
+app = "gather-everyday-products"
+primary_region = "jnb"
+
+[build]
+  dockerfile = "Dockerfile"
+
+[env]
+  PORT = "3000"
+  DATA_DIR = "/data"
+  UPLOAD_DIR = "/data/uploads"
+
+[mounts]
+  source = "gather_data"
+  destination = "/data"
+
+[http_service]
+  internal_port = 3000
+  force_https = true
+  auto_stop_machines = "stop"
+  auto_start_machines = true
+  min_machines_running = 1
+
+  [[http_service.checks]]
+    method = "GET"
+    path = "/api/health"
+    interval = "30s"
+    timeout = "5s"
+    grace_period = "15s"
+
+[[vm]]
+  size = "shared-cpu-1x"
+  memory = "512mb"
