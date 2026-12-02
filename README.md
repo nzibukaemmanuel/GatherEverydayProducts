@@ -1,10 +1,11 @@
 # Gather — E-commerce app
 
-An Angular 21 storefront (standalone components) with an Express + SQLite API in `server/`.
+An Angular 21 storefront (standalone components) with an Express + Postgres API in `server/`. Product photos go to S3-compatible storage.
 
 ## Run it
 
 ```bash
+docker compose up -d                 # local Postgres (port 5433) and MinIO
 npm install
 npm --prefix server install
 cp server/.env.example server/.env   # then fill in the values
@@ -19,7 +20,7 @@ Open http://localhost:4200. The Angular dev server proxies `/api` to the API (`p
 | ----------------------- | --------------------------------------------- |
 | `npm start`             | Runs the client and the API together          |
 | `npm test`              | Frontend unit tests (Vitest)                  |
-| `npm --prefix server test` | Server tests (Node test runner, temp database) |
+| `npm --prefix server test` | Server tests (Node test runner, throwaway Postgres databases) |
 | `npm run build`         | Production build of the client                |
 | `npm run lint`          | Lints the Angular code                        |
 
@@ -43,7 +44,8 @@ See `server/.env.example`. The important ones:
 - `SMTP_*`, `MAIL_FROM` — real email. Without them, emails are printed to the server console.
 - `PAYPACK_CLIENT_ID` / `PAYPACK_CLIENT_SECRET` — mobile money payments.
 - `CONTACT_INBOX` — where contact form messages are sent.
-- `DB_PATH` — optional SQLite file location (used by the tests).
+- `DATABASE_URL` — Postgres connection string (required).
+- `S3_BUCKET`, `S3_REGION`, `S3_ENDPOINT`, `S3_ACCESS_KEY_ID`, `S3_SECRET_ACCESS_KEY`, `S3_PUBLIC_URL` — photo storage. Without `S3_BUCKET` photos are saved to local disk (development only).
 
 ## API overview
 
@@ -71,7 +73,8 @@ src/app/
 server/src/
   routes/        auth, products, orders, payments, admin, newsletter, contact
   lib/           pricing, stock, order emails, rate limits, uploads…
-  db.ts          SQLite schema and migrations
+  db.ts          Postgres pool, transactions and migration runner
+  migrations.ts  Versioned schema migrations
 ```
 
 ## Deploying
@@ -81,4 +84,4 @@ The repo includes a Dockerfile, CI, and configs for Render, Fly.io and Railway. 
 ## Before going live
 
 - The returns, privacy and terms wording in `src/app/data/info-pages.data.ts` is a starting draft; have it reviewed.
-- SQLite and local image uploads suit a single instance with a persistent volume (see DEPLOYMENT.md). For multiple instances, move to a hosted database and object storage.
+- Set up Postgres and a photo bucket as described in DEPLOYMENT.md, and migrate any existing SQLite data with `npm --prefix server run migrate:sqlite`.
