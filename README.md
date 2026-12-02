@@ -74,7 +74,11 @@ server/src/
   db.ts          SQLite schema and migrations
 ```
 
+## Deploying
+
+The repo includes a Dockerfile, CI, and configs for Render, Fly.io and Railway. See [DEPLOYMENT.md](DEPLOYMENT.md).
+
 ## Before going live
 
 - The returns, privacy and terms wording in `src/app/data/info-pages.data.ts` is a starting draft; have it reviewed.
-- SQLite and local image uploads suit a single server. For multiple instances, move to a hosted database and object storage.
+- SQLite and local image uploads suit a single instance with a persistent volume (see DEPLOYMENT.md). For multiple instances, move to a hosted database and object storage.
