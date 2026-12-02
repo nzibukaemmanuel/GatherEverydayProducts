@@ -4,7 +4,7 @@ import express from 'express';
 import helmet from 'helmet';
 import fs from 'fs';
 import path from 'path';
-import './db';
+import { db } from './db';
 import { adminRouter } from './routes/admin.routes';
 import { authRouter } from './routes/auth.routes';
 import { contactRouter } from './routes/contact.routes';
@@ -58,7 +58,19 @@ if (fs.existsSync(browserDist)) {
 app.use(errorHandler);
 
 const port = Number(process.env.PORT) || 3000;
-app.listen(port, () => {
+const server = app.listen(port, () => {
   console.log(`API listening on http://localhost:${port}`);
   startStaleOrderSweep();
 });
+
+// Hosts send SIGTERM on redeploy: stop accepting requests, then close the database cleanly.
+function shutdown(signal: string): void {
+  console.log(`${signal} received, shutting down.`);
+  server.close(() => {
+    db.close();
+    process.exit(0);
+  });
+  setTimeout(() => process.exit(1), 10_000).unref();
+}
+process.on('SIGTERM', () => shutdown('SIGTERM'));
+process.on('SIGINT', () => shutdown('SIGINT'));
