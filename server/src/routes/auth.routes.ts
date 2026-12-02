@@ -65,6 +65,29 @@ authRouter.get('/me', requireAuth, (req, res) => {
   res.json({ user: { ...req.user, isAdmin: isAdminEmail(req.user!.email) } });
 });
 
+authRouter.put('/me', requireAuth, (req, res) => {
+  const name = requireString(req.body ?? {}, 'name');
+  if (name.length > 100) throw new ApiError(400, 'Name must be at most 100 characters.');
+  db.prepare('UPDATE users SET name = ? WHERE id = ?').run(name, req.user!.id);
+  const user = { id: req.user!.id, name, email: req.user!.email, isAdmin: isAdminEmail(req.user!.email) };
+  res.json({ token: signToken(user), user });
+});
+
+authRouter.post('/change-password', requireAuth, (req, res) => {
+  const body = (req.body ?? {}) as Record<string, unknown>;
+  const currentPassword = requireString(body, 'currentPassword');
+  const newPassword = requireStrongPassword(body, 'newPassword');
+
+  const row = db.prepare('SELECT password_hash FROM users WHERE id = ?').get(req.user!.id) as
+    | { password_hash: string }
+    | undefined;
+  if (!row || !verifyPassword(currentPassword, row.password_hash)) {
+    throw new ApiError(400, 'Your current password is incorrect.');
+  }
+  db.prepare('UPDATE users SET password_hash = ? WHERE id = ?').run(hashPassword(newPassword), req.user!.id);
+  res.json({ message: 'Password updated.' });
+});
+
 authRouter.post('/forgot-password', async (req, res, next) => {
   try {
     const email = requireEmail(req.body);
