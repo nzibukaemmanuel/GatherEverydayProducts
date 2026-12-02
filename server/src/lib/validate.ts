@@ -23,3 +23,12 @@ export function requirePositiveNumber(body: Record<string, unknown>, field: stri
   }
   return value;
 }
+
+/** At least 8 characters with a letter and a number. */
+export function requireStrongPassword(body: Record<string, unknown>, field = 'password'): string {
+  const value = requireString(body, field, 8);
+  if (!/[A-Za-z]/.test(value) || !/\d/.test(value)) {
+    throw new ApiError(400, 'Password must include at least one letter and one number.');
+  }
+  return value;
+}
