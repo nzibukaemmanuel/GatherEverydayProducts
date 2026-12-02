@@ -4,7 +4,9 @@ import path from 'node:path';
 import multer from 'multer';
 import { ApiError } from './errors';
 
-export const UPLOAD_DIR = path.join(__dirname, '..', '..', 'uploads', 'products');
+// UPLOAD_DIR lets a host store product photos on a persistent volume.
+export const UPLOAD_DIR =
+  process.env.UPLOAD_DIR || path.join(__dirname, '..', '..', 'uploads', 'products');
 fs.mkdirSync(UPLOAD_DIR, { recursive: true });
 
 export const MAX_IMAGE_BYTES = 3 * 1024 * 1024;
