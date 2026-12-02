@@ -1,7 +1,7 @@
 import { Component, inject, OnInit } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { AuthService } from '../../core/auth.service';
-import { passwordStrength } from '../../core/password-strength.validator';
+import { letterAndNumber } from '../../core/password-strength.validator';
 
 @Component({
   selector: 'app-account-settings-page',
@@ -17,7 +17,7 @@ export class AccountSettingsPageComponent implements OnInit {
   profileForm = this.fb.group({ name: ['', [Validators.required, Validators.maxLength(100)]] });
   passwordForm = this.fb.group({
     currentPassword: ['', Validators.required],
-    newPassword: ['', [Validators.required, Validators.minLength(8), passwordStrength]],
+    newPassword: ['', [Validators.required, Validators.minLength(8), letterAndNumber]],
   });
 
   profileSaving = false;
