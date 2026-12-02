@@ -9,11 +9,13 @@ import { OrderConfirmationPageComponent } from './pages/order-confirmation/order
 import { AddProductPageComponent } from './pages/add-product/add-product-page.component';
 import { adminGuard } from './core/admin.guard';
 import { authGuard } from './core/auth.guard';
+import { AccountSettingsPageComponent } from './pages/account-settings/account-settings-page.component';
 import { MyOrdersPageComponent } from './pages/my-orders/my-orders-page.component';
 
 export const routes: Routes = [
   { path: 'admin/products/new', component: AddProductPageComponent, canActivate: [adminGuard] },
   { path: 'account/orders', component: MyOrdersPageComponent, canActivate: [authGuard] },
+  { path: 'account/settings', component: AccountSettingsPageComponent, canActivate: [authGuard] },
   { path: '', component: HomePageComponent },
   { path: 'category/:slug', component: ProductListPageComponent },
   { path: 'products', component: ProductListPageComponent },

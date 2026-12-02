@@ -1,0 +1,55 @@
+<section class="wrap page">
+  <h1>Account settings</h1>
+  <p class="lede">Signed in as {{ email }}.</p>
+
+  <form class="card-panel" [formGroup]="profileForm" (ngSubmit)="saveProfile()" novalidate>
+    <h2>Profile</h2>
+    <div class="form-field">
+      <label for="name">Name</label>
+      <input id="name" formControlName="name" maxlength="100" autocomplete="name" />
+    </div>
+    @if (profileError) {
+      <p class="form-error" role="alert">{{ profileError }}</p>
+    }
+    @if (profileMessage) {
+      <p class="form-success" role="status">{{ profileMessage }}</p>
+    }
+    <button type="submit" class="btn btn-primary" [disabled]="profileSaving">
+      {{ profileSaving ? 'Saving…' : 'Save name' }}
+    </button>
+  </form>
+
+  <form class="card-panel" [formGroup]="passwordForm" (ngSubmit)="savePassword()" novalidate>
+    <h2>Change password</h2>
+    <div class="form-field">
+      <label for="currentPassword">Current password</label>
+      <input
+        id="currentPassword"
+        type="password"
+        formControlName="currentPassword"
+        autocomplete="current-password"
+      />
+    </div>
+    <div class="form-field">
+      <label for="newPassword">New password</label>
+      <input
+        id="newPassword"
+        type="password"
+        formControlName="newPassword"
+        autocomplete="new-password"
+      />
+      @if (passwordForm.controls.newPassword.touched && passwordForm.controls.newPassword.invalid) {
+        <p class="form-error">Use at least 8 characters with a letter and a number.</p>
+      }
+    </div>
+    @if (passwordError) {
+      <p class="form-error" role="alert">{{ passwordError }}</p>
+    }
+    @if (passwordMessage) {
+      <p class="form-success" role="status">{{ passwordMessage }}</p>
+    }
+    <button type="submit" class="btn btn-primary" [disabled]="passwordSaving">
+      {{ passwordSaving ? 'Saving…' : 'Change password' }}
+    </button>
+  </form>
+</section>
