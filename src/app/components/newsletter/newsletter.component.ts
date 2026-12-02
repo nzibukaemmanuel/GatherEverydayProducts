@@ -1,5 +1,6 @@
-import { Component } from '@angular/core';
+import { Component, inject } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
+import { NewsletterService } from '../../core/newsletter.service';
 
 @Component({
     selector: 'app-newsletter',
@@ -8,11 +9,16 @@ import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
     styleUrl: './newsletter.component.css'
 })
 export class NewsletterComponent {
+  private readonly fb = inject(FormBuilder);
+  private readonly newsletterService = inject(NewsletterService);
+
   form = this.fb.group({
     email: ['', [Validators.required, Validators.email]],
   });
 
-  constructor(private readonly fb: FormBuilder) {}
+  submitting = false;
+  message: string | null = null;
+  failed = false;
 
   get email() {
     return this.form.controls.email;
@@ -23,8 +29,20 @@ export class NewsletterComponent {
       this.form.markAllAsTouched();
       return;
     }
-    // Demo only — a real implementation would POST to a subscriptions endpoint.
-    alert('Subscribed — demo only.');
-    this.form.reset();
+    this.submitting = true;
+    this.message = null;
+    this.newsletterService.subscribe(this.email.value).subscribe({
+      next: (response) => {
+        this.submitting = false;
+        this.failed = false;
+        this.message = response.message;
+        this.form.reset();
+      },
+      error: (err) => {
+        this.submitting = false;
+        this.failed = true;
+        this.message = err.error?.message || 'Could not subscribe right now. Please try again.';
+      },
+    });
   }
 }

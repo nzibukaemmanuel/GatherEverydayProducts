@@ -14,9 +14,13 @@
         />
         @if (email.invalid && email.touched) {
           <span class="nl-err">Enter a valid email address.</span>
+        } @else if (message) {
+          <span class="nl-err" [style.color]="failed ? null : 'inherit'" role="status">{{ message }}</span>
         }
       </div>
-      <button class="btn btn-accent" type="submit">Subscribe</button>
+      <button class="btn btn-accent" type="submit" [disabled]="submitting">
+        {{ submitting ? 'Subscribing…' : 'Subscribe' }}
+      </button>
     </form>
   </div>
 </div>
