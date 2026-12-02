@@ -42,7 +42,8 @@ app.use('/api/admin', adminRouter);
 app.use('/api/newsletter', formLimiter, newsletterRouter);
 app.use('/api/contact', formLimiter, contactRouter);
 
-const browserDist = path.join(__dirname, '..', '..', 'dist', 'gather-ecommerce', 'browser');
+const browserDist =
+  process.env.CLIENT_DIST || path.join(__dirname, '..', '..', 'dist', 'gather-ecommerce', 'browser');
 if (fs.existsSync(browserDist)) {
   app.use(express.static(browserDist));
   app.use((req, res, next) => {
