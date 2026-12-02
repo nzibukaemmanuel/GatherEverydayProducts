@@ -1,44 +1,80 @@
-# Gather — E-commerce UI (Angular)
+# Gather — E-commerce app
 
-Angular 17 standalone-component implementation of the homepage, sign up / register, and forgot-password design.
+An Angular 21 storefront (standalone components) with an Express + SQLite API in `server/`.
 
 ## Run it
 
 ```bash
 npm install
-npm start
+npm --prefix server install
+cp server/.env.example server/.env   # then fill in the values
+npm start                            # Angular on :4200 + API on :3000
 ```
 
-Then open http://localhost:4200.
+Open http://localhost:4200. The Angular dev server proxies `/api` to the API (`proxy.conf.json`).
 
-## Structure
+## Scripts
+
+| Command                 | What it does                                  |
+| ----------------------- | --------------------------------------------- |
+| `npm start`             | Runs the client and the API together          |
+| `npm test`              | Frontend unit tests (Vitest)                  |
+| `npm --prefix server test` | Server tests (Node test runner, temp database) |
+| `npm run build`         | Production build of the client                |
+| `npm run lint`          | Lints the Angular code                        |
+
+## Features
+
+**Shopping:** catalogue with categories, search, product pages, cart drawer, USD/RWF pricing, guest or signed-in checkout, mobile money payment (Paypack), stock tracking (sold-out products can't be bought, and unpaid orders return their stock after 24 hours).
+
+**Customers:** sign up / log in, password reset by email, **My orders**, **Track an order** (order number + email), cancel an order that is awaiting payment, account settings (name, password).
+
+**Admins** (emails in `ADMIN_EMAILS`): add, edit and delete products with photo and stock; an **Orders** dashboard to mark paid orders shipped or delivered (customers are emailed); quick stats.
+
+**Site:** newsletter and contact form (stored in the database; contact messages are also emailed), shipping/FAQ/privacy/terms pages.
+
+## Configuration (`server/.env`)
+
+See `server/.env.example`. The important ones:
+
+- `JWT_SECRET` — required in production.
+- `ADMIN_EMAILS` — comma-separated emails that get the admin menu (they must also have an account).
+- `APP_URL` — public URL; used in emails and as the only allowed browser origin when set.
+- `SMTP_*`, `MAIL_FROM` — real email. Without them, emails are printed to the server console.
+- `PAYPACK_CLIENT_ID` / `PAYPACK_CLIENT_SECRET` — mobile money payments.
+- `CONTACT_INBOX` — where contact form messages are sent.
+- `DB_PATH` — optional SQLite file location (used by the tests).
+
+## API overview
+
+| Area       | Endpoints                                                                                     |
+| ---------- | --------------------------------------------------------------------------------------------- |
+| Catalogue  | `GET /api/categories`, `GET /api/products`, `GET /api/products/:sku`                          |
+| Auth       | `POST /api/auth/signup`, `login`, `forgot-password`, `reset-password`, `change-password`; `GET/PUT /api/auth/me` |
+| Orders     | `POST /api/orders`, `GET /api/orders` (mine), `GET /api/orders/:id`, `POST /api/orders/track`, `POST /api/orders/:id/cancel` |
+| Payments   | `POST /api/payments/orders/:id/checkout`, `POST /api/payments/paypack/verify`                 |
+| Admin      | `POST/PUT/DELETE /api/products`, `GET /api/admin/orders`, `PATCH /api/admin/orders/:id/fulfillment`, `GET /api/admin/stats` |
+| Site       | `POST /api/newsletter`, `POST /api/contact`, `GET /api/health`                                 |
+
+Auth endpoints, the newsletter, contact form and order tracking are rate limited, and the API sends security headers via `helmet`.
+
+## Project structure
 
 ```
 src/app/
-  core/                     AuthModalService (open/close + tab state) and shared validators
-  models/                   Product / Category interfaces
-  data/                     Catalog data (swap for a real API call)
-  components/
-    icon/                   Shared inline-SVG icon library, used by every other component
-    header/                 Sticky nav, search, account/cart icons, Sign up button
-    hero/                   Homepage hero + product-tag collage
-    categories/             Category tile row
-    product-grid/           Featured products grid ("New arrivals")
-    promo-banner/           Free-shipping "ticket" banner
-    newsletter/             Email signup strip (reactive form)
-    footer/                 Footer links + payment icons
-    auth-modal/             Login / Create account tabs + full forgot-password flow (steps 1–5)
+  core/          Services (auth, cart, orders, admin, products…), guards, validators
+  data/          Static menu and info-page copy
+  models/        Shared interfaces
+  components/    Header, footer, cart drawer, product card, auth modal…
+  pages/         Routed pages (home, product, checkout, my-orders, track-order,
+                 account-settings, contact, info, admin-orders, admin-products…)
+server/src/
+  routes/        auth, products, orders, payments, admin, newsletter, contact
+  lib/           pricing, stock, order emails, rate limits, uploads…
+  db.ts          SQLite schema and migrations
 ```
 
-Every component has its **own external `.css` file** (Angular view-encapsulated, so styles don't leak between components). Shared design tokens, resets, buttons, and icon-tint utility classes live in `src/styles.css` since they're reused across multiple components.
+## Before going live
 
-## Notable implementation details
-
-- **`AuthModalService`** (`core/auth-modal.service.ts`) is a small RxJS-backed service so any component (currently just the header) can open the login or signup tab without prop-drilling. `AuthModalComponent` subscribes to it.
-- **Reactive Forms** (`@angular/forms`) drive validation for login, signup, the forgot-password email step, and the reset-password step. A custom cross-field validator (`core/password-match.validator.ts`) checks password/confirm-password pairs and attaches a `passwordsMismatch` error to the confirm control.
-- **Forgot password** is a single component with a numeric `forgotStep` (1–5): request → check inbox → set new password → success → expired-link error state. Steps 2 and 3 include a "prototype note" link so a reviewer can jump ahead without a real email.
-- Everything used in more than one place (buttons, icons) is a shared component/utility class — there's no duplicated markup between the header's Sign Up button and the modal's Create Account button, for example.
-
-## Wiring up a real backend
-
-Currently `onLoginSubmit`, `onSignupSubmit`, `onForgotEmailSubmit`, and `onResetSubmit` (all in `auth-modal.component.ts`) simulate success with a `setTimeout` + `alert`. Swap those for calls into an injected `AuthService` that wraps `HttpClient`, and surface real server errors through the existing `err-msg` / `has-error` styling already in place.
+- The returns, privacy and terms wording in `src/app/data/info-pages.data.ts` is a starting draft; have it reviewed.
+- SQLite and local image uploads suit a single server. For multiple instances, move to a hosted database and object storage.
