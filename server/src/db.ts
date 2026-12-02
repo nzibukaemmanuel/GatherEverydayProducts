@@ -94,6 +94,20 @@ db.exec(`
 
   CREATE UNIQUE INDEX IF NOT EXISTS idx_payment_attempts_one_pending_per_order
     ON payment_attempts(order_id) WHERE status = 'pending';
+
+  CREATE TABLE IF NOT EXISTS subscribers (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    email TEXT NOT NULL UNIQUE,
+    created_at TEXT NOT NULL DEFAULT (datetime('now'))
+  );
+
+  CREATE TABLE IF NOT EXISTS contact_messages (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    name TEXT NOT NULL,
+    email TEXT NOT NULL,
+    message TEXT NOT NULL,
+    created_at TEXT NOT NULL DEFAULT (datetime('now'))
+  );
 `);
 
 // Existing databases were created with CHECK (provider = 'flutterwave'); SQLite cannot alter a
