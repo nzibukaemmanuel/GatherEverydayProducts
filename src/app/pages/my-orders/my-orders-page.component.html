@@ -1,0 +1,32 @@
+<section class="wrap page">
+  <h1>My orders</h1>
+  <p class="lede">Everything you've ordered from Gather, newest first.</p>
+
+  @if (loading) {
+    <p class="lede">Loading your orders…</p>
+  } @else if (errorMessage) {
+    <p class="form-error" role="alert">{{ errorMessage }}</p>
+  } @else if (orders.length === 0) {
+    <div class="card-panel empty">
+      <p>You haven't placed any orders yet.</p>
+      <a class="btn btn-primary" routerLink="/products">Start shopping</a>
+    </div>
+  } @else {
+    @for (order of orders; track order.id) {
+      <a class="card-panel order" [routerLink]="['/order-confirmation', order.id]">
+        <div class="order-head">
+          <div>
+            <strong>Order #{{ order.id }}</strong>
+            <span class="date">{{ order.created_at + 'Z' | date: 'mediumDate' }}</span>
+          </div>
+          <span [class]="pillClass(describe(order).tone)">{{ describe(order).label }}</span>
+        </div>
+        <p class="items">{{ itemSummary(order) }}</p>
+        <div class="order-foot">
+          <span>{{ formatAmount(order, order.total) }}</span>
+          <span class="view">View order →</span>
+        </div>
+      </a>
+    }
+  }
+</section>
