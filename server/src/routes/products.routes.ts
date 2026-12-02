@@ -74,6 +74,16 @@ function priceField(body: Record<string, unknown>, field: string, integer: boole
   return integer ? value : Math.round(value * 100) / 100;
 }
 
+function stockField(body: Record<string, unknown>): number {
+  const raw = body.stock;
+  const text = typeof raw === 'string' || typeof raw === 'number' ? String(raw).trim() : '';
+  const value = Number(text);
+  if (!text || !Number.isInteger(value) || value < 0 || value > 1_000_000) {
+    throw new ApiError(400, 'stock must be a whole number of 0 or more.');
+  }
+  return value;
+}
+
 function uploadPhoto(req: Request, res: Response, next: NextFunction): void {
   imageUpload.single('image')(req, res, (error: unknown) => {
     if (error instanceof multer.MulterError) {
@@ -100,6 +110,7 @@ productsRouter.post('/', requireAdmin, uploadPhoto, (req, res) => {
   const price = priceField(body, 'price', false);
   const priceRwf = priceField(body, 'priceRwf', true);
   const featured = body.featured === 'true' || body.featured === '1' ? 1 : 0;
+  const stock = stockField(body);
 
   const category = db
     .prepare('SELECT id, icon, tint FROM categories WHERE slug = ?')
@@ -116,9 +127,9 @@ productsRouter.post('/', requireAdmin, uploadPhoto, (req, res) => {
       const next = `GT-${String((last.n ?? 0) + 1).padStart(4, '0')}`;
       db.prepare(
         `INSERT INTO products (sku, name, description, price, price_rwf, icon, tint, badge, rating,
-                               category_id, featured, image_path)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?, ?)`,
-      ).run(next, name, description, price, priceRwf, category.icon, category.tint, badge, category.id, featured, imagePath);
+                               category_id, featured, image_path, stock)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?, ?, ?)`,
+      ).run(next, name, description, price, priceRwf, category.icon, category.tint, badge, category.id, featured, imagePath, stock);
       return next;
     })();
 
