@@ -33,11 +33,11 @@ export class ProductsService {
   }
 
   update(sku: string, data: FormData): Observable<Product> {
-    return this.http.put<Product>(, data);
+    return this.http.put<Product>(`${environment.apiUrl}/products/${sku}`, data);
   }
 
   remove(sku: string): Observable<void> {
-    return this.http.delete<void>();
+    return this.http.delete<void>(`${environment.apiUrl}/products/${sku}`);
   }
 
   listCategories():Observable<Category[]> {
