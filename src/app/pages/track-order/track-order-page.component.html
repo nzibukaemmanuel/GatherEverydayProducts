@@ -34,7 +34,7 @@
         <strong>Order #{{ order.id }}</strong>
         <span [class]="pillClass(describe(order).tone)">{{ describe(order).label }}</span>
       </div>
-      <p class="meta">Placed {{ order.created_at + 'Z' | date: 'medium' }}</p>
+      <p class="meta">Placed {{ order.created_at | date: 'medium' }}</p>
 
       @if (order.status !== 'cancelled') {
         <ol class="steps">

@@ -17,7 +17,7 @@
         <div class="order-head">
           <div>
             <strong>Order #{{ order.id }}</strong>
-            <span class="date">{{ order.created_at + 'Z' | date: 'mediumDate' }}</span>
+            <span class="date">{{ order.created_at | date: 'mediumDate' }}</span>
           </div>
           <span [class]="pillClass(describe(order).tone)">{{ describe(order).label }}</span>
         </div>

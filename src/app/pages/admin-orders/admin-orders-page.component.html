@@ -44,7 +44,7 @@
         <div class="row">
           <div>
             <strong>Order #{{ order.id }}</strong>
-            <span class="meta">{{ order.created_at + 'Z' | date: 'medium' }}</span>
+            <span class="meta">{{ order.created_at | date: 'medium' }}</span>
           </div>
           <span [class]="pillClass(describe(order).tone)">{{ describe(order).label }}</span>
         </div>

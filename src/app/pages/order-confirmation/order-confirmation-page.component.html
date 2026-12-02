@@ -74,7 +74,7 @@
           @if (order.fulfillment_status === 'delivered') {
             Delivered.
           } @else if (order.fulfillment_status === 'shipped') {
-            On its way — shipped {{ order.shipped_at + 'Z' | date: 'mediumDate' }}.
+            On its way — shipped {{ order.shipped_at | date: 'mediumDate' }}.
           } @else {
             We're preparing your order. You'll get an email when it ships.
           }
