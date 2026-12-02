@@ -1,7 +1,7 @@
 # syntax=docker/dockerfile:1
 
 # ---- 1. Build the Angular client ----
-FROM node:22-bookworm-slim AS client
+FROM node:24-bookworm-slim AS client
 WORKDIR /app
 COPY package.json package-lock.json ./
 RUN npm ci
@@ -10,7 +10,7 @@ COPY src ./src
 RUN npx ng build
 
 # ---- 2. Build the API (better-sqlite3 compiles a native module) ----
-FROM node:22-bookworm-slim AS server
+FROM node:24-bookworm-slim AS server
 RUN apt-get update \
   && apt-get install -y --no-install-recommends python3 make g++ \
   && rm -rf /var/lib/apt/lists/*
@@ -22,7 +22,7 @@ COPY server/src ./src
 RUN npm run build && npm prune --omit=dev
 
 # ---- 3. Small runtime image ----
-FROM node:22-bookworm-slim
+FROM node:24-bookworm-slim
 ENV NODE_ENV=production \
     PORT=3000 \
     DATA_DIR=/data \
