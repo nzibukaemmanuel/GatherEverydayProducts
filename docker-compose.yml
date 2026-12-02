@@ -19,8 +19,7 @@ services:
   # S3-compatible object storage for product photos (optional: without S3_* settings the
   # API stores photos on local disk instead).
   minio:
-    image: minio/minio
-    command: server /data --console-address ":9001"
+    image: bitnamilegacy/minio:latest
     environment:
       MINIO_ROOT_USER: gather
       MINIO_ROOT_PASSWORD: gather-secret
@@ -28,7 +27,7 @@ services:
       - "9000:9000"
       - "9001:9001"
     volumes:
-      - miniodata:/data
+      - miniodata:/bitnami/minio/data
 
 volumes:
   pgdata:
