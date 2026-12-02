@@ -19,6 +19,12 @@ export class AppComponent implements OnInit {
   private readonly authModal = inject(AuthModalService);
   private readonly authService = inject(AuthService);
 
+  /** The router would treat the #fragment as a route, so focus the main region directly. */
+  skipToContent(event: Event): void {
+    event.preventDefault();
+    document.getElementById('main-content')?.focus();
+  }
+
   ngOnInit(): void {
     this.router.events.pipe(filter((event): event is NavigationEnd => event instanceof NavigationEnd)).subscribe(() => {
       const urlTree = this.router.parseUrl(this.router.url);
