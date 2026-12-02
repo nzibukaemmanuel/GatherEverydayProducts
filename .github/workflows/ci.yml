@@ -27,6 +27,23 @@ jobs:
   server:
     name: Server (test, build)
     runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: gather
+          POSTGRES_PASSWORD: gather
+          POSTGRES_DB: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U gather"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 10
+    env:
+      # Each test file creates and drops its own database on this server.
+      TEST_DATABASE_ADMIN_URL: postgres://gather:gather@localhost:5432/postgres
     defaults:
       run:
         working-directory: server
