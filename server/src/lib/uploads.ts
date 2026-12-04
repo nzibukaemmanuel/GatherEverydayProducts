@@ -6,11 +6,12 @@ import { getStorage } from './storage';
 export { UPLOAD_DIR } from './storage';
 
 export const MAX_IMAGE_BYTES = 3 * 1024 * 1024;
+export const MAX_PRODUCT_IMAGES = 6;
 
 /** Held in memory so the real file type can be checked before anything is stored. */
 export const imageUpload = multer({
   storage: multer.memoryStorage(),
-  limits: { fileSize: MAX_IMAGE_BYTES, files: 1 },
+  limits: { fileSize: MAX_IMAGE_BYTES, files: MAX_PRODUCT_IMAGES },
 });
 
 type ImageType = { extension: 'jpg' | 'png' | 'webp'; contentType: string };

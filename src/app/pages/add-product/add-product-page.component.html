@@ -85,21 +85,40 @@
     </div>
 
     <div class="panel">
-      <h2>Photo</h2>
+      <h2>Photos</h2>
       <input
         id="image"
         type="file"
+        multiple
         accept="image/jpeg,image/png,image/webp"
-        (change)="onImageChange($event)"
+        [disabled]="photoCount >= maxPhotos"
+        (change)="onImagesChange($event)"
       />
       <p class="note">
-        JPG, PNG or WebP, up to 3 MB.{{ editingSku ? ' Leave empty to keep the current photo.' : '' }}
+        Up to {{ maxPhotos }} photos (JPG, PNG or WebP). The first one is the cover.
+        {{ photoCount }} of {{ maxPhotos }} added.
       </p>
-      @if (editingSku && currentImageUrl && !previewUrl) {
-        <img class="preview" [src]="currentImageUrl" alt="Current product photo" />
-      }
-      @if (previewUrl) {
-        <img class="preview" [src]="previewUrl" alt="Selected product photo preview" />
+      @if (photoCount > 0) {
+        <ul class="photo-grid">
+          @for (url of existingImages; track url; let first = $first) {
+            <li>
+              <img [src]="url" alt="Saved product photo" />
+              @if (first) {
+                <span class="cover-tag">Cover</span>
+              }
+              <button type="button" class="photo-remove" aria-label="Remove this photo" (click)="removeExisting(url)">×</button>
+            </li>
+          }
+          @for (image of newImages; track image.url; let i = $index) {
+            <li>
+              <img [src]="image.url" alt="New product photo" />
+              @if (existingImages.length === 0 && i === 0) {
+                <span class="cover-tag">Cover</span>
+              }
+              <button type="button" class="photo-remove" aria-label="Remove this photo" (click)="removeNew(i)">×</button>
+            </li>
+          }
+        </ul>
       }
       @if (imageError) {
         <p class="error-banner" role="alert">{{ imageError }}</p>

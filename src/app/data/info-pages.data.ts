@@ -14,6 +14,26 @@ export interface InfoPage {
  * privacy and terms wording is a starting draft the shop owner should review before launch.
  */
 export const INFO_PAGES: Record<string, InfoPage> = {
+  journal: {
+    title: 'Journal',
+    lede: 'Stories, care guides and ideas for everyday living are on their way.',
+    sections: [
+      {
+        heading: 'Coming soon',
+        body: ['We are still writing the first entries. Subscribe to the newsletter at the bottom of the home page and we will let you know when they are up.'],
+      },
+    ],
+  },
+  'gift-cards': {
+    title: 'Gift cards',
+    lede: 'Gift cards are not available yet.',
+    sections: [
+      {
+        heading: 'Coming soon',
+        body: ['We are working on gift cards. In the meantime, browse the shop or get in touch and we will help you pick a gift.'],
+      },
+    ],
+  },
   'shipping-returns': {
     title: 'Shipping & returns',
     lede: 'How delivery works and what to do if something is not right.',

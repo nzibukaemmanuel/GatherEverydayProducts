@@ -4,8 +4,10 @@ import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { ProductsService } from '../../core/products.service';
 import { Category } from '../../models/catalog.models';
 import { MENU_SECTIONS } from '../../data/menu.data';
+import { shrinkPhoto } from '../../core/image-resize';
 
 const MAX_IMAGE_BYTES = 3 * 1024 * 1024;
+const MAX_PHOTOS = 6;
 const IMAGE_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
 
 @Component({
@@ -22,7 +24,12 @@ export class AddProductPageComponent implements OnInit, OnDestroy {
 
   /** Set when editing an existing product; null when adding a new one. */
   editingSku: string | null = this.route.snapshot.paramMap.get('sku');
-  currentImageUrl: string | null = null;
+  /** Photos already saved on the product being edited (cover first). */
+  existingImages: string[] = [];
+  private removedImages: string[] = [];
+  /** Photos picked in this session, not uploaded yet. */
+  newImages: { file: File; url: string }[] = [];
+  readonly maxPhotos = MAX_PHOTOS;
 
   categories: Category[] = [];
   addingCategory = false;
@@ -30,12 +37,17 @@ export class AddProductPageComponent implements OnInit, OnDestroy {
   categoryError: string | null = null;
   creatingCategory = false;
   /** Every sub-section name from the site menu, offered as suggestions. */
-  readonly subcategoryOptions = MENU_SECTIONS.flatMap((section) => section.links ?? []);
+  private readonly allSubcategories = MENU_SECTIONS.flatMap((section) => section.links ?? []);
+
+  /** Sub-sections for the chosen category (or all of them when its category has none listed). */
+  get subcategoryOptions(): string[] {
+    const slug = this.form.controls.category.value;
+    const own = MENU_SECTIONS.find((section) => section.categorySlug === slug)?.links;
+    return own?.length ? own : this.allSubcategories;
+  }
   submitting = false;
   errorMessage: string | null = null;
   imageError: string | null = null;
-  previewUrl: string | null = null;
-  private imageFile: File | null = null;
 
   form = this.fb.group({
     name: ['', [Validators.required, Validators.maxLength(120)]],
@@ -54,7 +66,7 @@ export class AddProductPageComponent implements OnInit, OnDestroy {
     if (this.editingSku) {
       this.productsService.getBySku(this.editingSku).subscribe({
         next: (product) => {
-          this.currentImageUrl = product.imageUrl ?? null;
+          this.existingImages = product.images?.length ? product.images : product.imageUrl ? [product.imageUrl] : [];
           this.form.patchValue({
             name: product.name,
             description: product.description ?? '',
@@ -96,36 +108,52 @@ export class AddProductPageComponent implements OnInit, OnDestroy {
   }
 
   ngOnDestroy(): void {
-    this.revokePreview();
+    this.newImages.forEach((image) => URL.revokeObjectURL(image.url));
   }
 
-  onImageChange(event: Event): void {
-    const input = event.target as HTMLInputElement;
-    const file = input.files?.[0] ?? null;
-    this.revokePreview();
-    this.imageFile = null;
-    this.imageError = null;
-    if (!file) return;
+  get photoCount(): number {
+    return this.existingImages.length + this.newImages.length;
+  }
 
-    if (!IMAGE_TYPES.includes(file.type)) {
-      this.imageError = 'Choose a JPG, PNG or WebP image.';
-      input.value = '';
-      return;
+  removeExisting(url: string): void {
+    this.existingImages = this.existingImages.filter((existing) => existing !== url);
+    this.removedImages.push(url);
+  }
+
+  removeNew(index: number): void {
+    const [removed] = this.newImages.splice(index, 1);
+    if (removed) URL.revokeObjectURL(removed.url);
+  }
+
+  async onImagesChange(event: Event): Promise<void> {
+    const input = event.target as HTMLInputElement;
+    const picked = Array.from(input.files ?? []);
+    input.value = '';
+    this.imageError = null;
+
+    for (const original of picked) {
+      if (this.photoCount >= MAX_PHOTOS) {
+        this.imageError = `A product can have at most ${MAX_PHOTOS} photos.`;
+        break;
+      }
+      if (!IMAGE_TYPES.includes(original.type)) {
+        this.imageError = 'Choose JPG, PNG or WebP images.';
+        continue;
+      }
+      // Big phone photos are shrunk here, so a 6 MB photo is accepted and uploads quickly.
+      const file = await shrinkPhoto(original);
+      if (file.size > MAX_IMAGE_BYTES) {
+        this.imageError = `"${original.name}" is too large. Maximum size is 3 MB.`;
+        continue;
+      }
+      this.newImages.push({ file, url: URL.createObjectURL(file) });
     }
-    if (file.size > MAX_IMAGE_BYTES) {
-      this.imageError = 'The photo is too large. Maximum size is 3 MB.';
-      input.value = '';
-      return;
-    }
-    this.imageFile = file;
-    this.previewUrl = URL.createObjectURL(file);
   }
 
   submit(): void {
-    const needsImage = !this.editingSku;
-    if (this.form.invalid || (needsImage && !this.imageFile)) {
+    if (this.form.invalid || this.photoCount === 0) {
       this.form.markAllAsTouched();
-      if (needsImage && !this.imageFile && !this.imageError) this.imageError = 'Add a product photo.';
+      if (this.photoCount === 0 && !this.imageError) this.imageError = 'Add at least one product photo.';
       return;
     }
 
@@ -140,7 +168,8 @@ export class AddProductPageComponent implements OnInit, OnDestroy {
     data.append('subcategory', value.subcategory);
     data.append('stock', String(value.stock));
     data.append('featured', String(value.featured));
-    if (this.imageFile) data.append('image', this.imageFile);
+    for (const image of this.newImages) data.append('images', image.file);
+    if (this.removedImages.length) data.append('removeImages', JSON.stringify(this.removedImages));
 
     this.submitting = true;
     this.errorMessage = null;
@@ -158,8 +187,4 @@ export class AddProductPageComponent implements OnInit, OnDestroy {
     });
   }
 
-  private revokePreview(): void {
-    if (this.previewUrl) URL.revokeObjectURL(this.previewUrl);
-    this.previewUrl = null;
-  }
 }

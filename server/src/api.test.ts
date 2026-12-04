@@ -327,6 +327,37 @@ describe('API', () => {
     });
   });
 
+  it('keeps several photos per product, with the first as the cover', async () => {
+    const form = productForm({ name: 'Gallery' }, false);
+    for (const name of ['a.png', 'b.png']) form.append('images', new Blob([PNG], { type: 'image/png' }), name);
+    const created = await call('POST', '/api/products', { token: boss, form });
+    assert.equal(created.status, 201);
+    const [cover, second] = created.body.images as string[];
+    assert.equal(created.body.images.length, 2);
+    assert.equal(created.body.imageUrl, cover);
+    const sku = created.body.sku as string;
+
+    // Add a third photo and remove the cover: the second photo becomes the cover.
+    const edit = productForm({ name: 'Gallery' }, false);
+    edit.append('images', new Blob([PNG], { type: 'image/png' }), 'c.png');
+    edit.append('removeImages', JSON.stringify([cover]));
+    const edited = await call('PUT', `/api/products/${sku}`, { token: boss, form: edit });
+    assert.equal(edited.status, 200);
+    assert.equal(edited.body.images.length, 2);
+    assert.equal(edited.body.images[0], second);
+    assert.equal(edited.body.imageUrl, second);
+
+    // Removing every photo is refused.
+    const none = productForm({ name: 'Gallery' }, false);
+    none.append('removeImages', JSON.stringify(edited.body.images));
+    assert.equal((await call('PUT', `/api/products/${sku}`, { token: boss, form: none })).status, 400);
+
+    // More than six photos is refused.
+    const many = productForm({ name: 'Too many' }, false);
+    for (let i = 0; i < 7; i++) many.append('images', new Blob([PNG], { type: 'image/png' }), `p${i}.png`);
+    assert.equal((await call('POST', '/api/products', { token: boss, form: many })).status, 400);
+  });
+
   it('lets only admins create categories and rejects duplicates', async () => {
     const anon = await call('POST', '/api/categories', { body: { name: 'Toys' } });
     assert.equal(anon.status, 401);

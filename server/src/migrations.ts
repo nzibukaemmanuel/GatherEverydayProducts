@@ -129,4 +129,19 @@ export const MIGRATIONS: Migration[] = [
       CREATE INDEX idx_products_subcategory ON products(subcategory);
     `,
   },
+  {
+    id: 3,
+    name: 'product images',
+    sql: `
+      CREATE TABLE product_images (
+        id SERIAL PRIMARY KEY,
+        product_id INTEGER NOT NULL REFERENCES products(id) ON DELETE CASCADE,
+        url TEXT NOT NULL,
+        position INTEGER NOT NULL DEFAULT 0
+      );
+      CREATE INDEX idx_product_images_product ON product_images(product_id, position);
+      INSERT INTO product_images (product_id, url, position)
+        SELECT id, image_path, 0 FROM products WHERE image_path IS NOT NULL;
+    `,
+  },
 ];

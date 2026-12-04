@@ -58,7 +58,7 @@ export const MENU_SECTIONS: MenuSection[] = [
     icon: 'bag',
     links: ['Kids decor', 'Pet beds', 'Toy storage'],
   },
-  { name: 'Journal', icon: 'mug' },
+  { name: 'Journal', icon: 'mug', path: ['/journal'] },
   { name: 'Sale', icon: 'plus', path: ['/sale'] },
-  { name: 'Gift cards', icon: 'mail' },
+  { name: 'Gift cards', icon: 'mail', path: ['/gift-cards'] },
 ];

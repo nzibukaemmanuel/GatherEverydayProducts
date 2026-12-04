@@ -10,10 +10,28 @@
       @if (product.badge) {
         <span class="badge">{{ product.badge }}</span>
       }
-      @if (product.imageUrl) {
-        <img class="photo" [src]="product.imageUrl" [alt]="product.name" />
+      @if (activeImage) {
+        <img class="photo" [src]="activeImage" [alt]="product.name" />
       } @else {
         <app-icon [name]="product.icon" [size]="120"></app-icon>
+      }
+      @if (gallery.length > 1) {
+        <ul class="thumbs" aria-label="Product photos">
+          @for (url of gallery; track url; let i = $index) {
+            <li>
+              <button
+                type="button"
+                class="thumb"
+                [class.active]="url === activeImage"
+                [attr.aria-label]="'Show photo ' + (i + 1)"
+                [attr.aria-current]="url === activeImage"
+                (click)="selectedImage = url"
+              >
+                <img [src]="url" alt="" />
+              </button>
+            </li>
+          }
+        </ul>
       }
     </div>
 

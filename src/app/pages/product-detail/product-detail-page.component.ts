@@ -23,6 +23,17 @@ export class ProductDetailPageComponent implements OnInit {
   private readonly cartService = inject(CartService);
   private readonly cartDrawer = inject(CartDrawerService);
   product: Product | null = null;
+  selectedImage: string | null = null;
+
+  /** All photos of the product, cover first. */
+  get gallery(): string[] {
+    if (!this.product) return [];
+    return this.product.images?.length ? this.product.images : this.product.imageUrl ? [this.product.imageUrl] : [];
+  }
+
+  get activeImage(): string | null {
+    return this.selectedImage && this.gallery.includes(this.selectedImage) ? this.selectedImage : (this.gallery[0] ?? null);
+  }
   related: Product[] = [];
   notFound = false;
   qty = 1;
@@ -33,6 +44,7 @@ export class ProductDetailPageComponent implements OnInit {
       .subscribe({
         next: (product) => {
           this.product = product;
+          this.selectedImage = null;
           this.notFound = false;
           this.qty = 1;
           if (product.category) {
